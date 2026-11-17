@@ -37,6 +37,7 @@ import {
 import { SettingResetButton, SettingsRow, SettingsSection } from "./settingsLayout";
 import { DatabaseStorageNotice } from "./DatabaseStorageNotice";
 import { AdvancedSettings } from "./AdvancedSettings";
+import { StorageWorktreeList } from "./StorageWorktreeList";
 import { FoldedSettingsSection } from "./FoldedSettingsSection";
 import { SettingsScopeNotice } from "./SettingsScopeNotice";
 import { SettingsGroup } from "./SettingsGroup";
@@ -684,8 +685,8 @@ export function WorktreeCleanupSection() {
   }
 
   return (
-    <SettingsSection id="storage-worktrees" title={gt`Cleanup`}>
-      <>
+    <>
+      <SettingsSection id="storage-worktrees" title={gt`Cleanup`}>
         {isProjectScope && (
           <SettingsRow
             title={gt`Automatic worktree cleanup`}
@@ -842,8 +843,8 @@ export function WorktreeCleanupSection() {
                     settings.worktreeKeepWhen === "any-local-files"
                       ? gt`Includes ignored files, except node_modules.`
                       : settings.worktreeKeepWhen === "tracked-changes"
-                        ? gt`Deletes untracked and ignored files, including .env.`
-                        : gt`Keeps edits and untracked files. Deletes ignored files, including .env.`
+                        ? gt`Backs up untracked and ignored files, such as .env, then deletes them.`
+                        : gt`Keeps edits and untracked files. Backs up ignored files, such as .env, then deletes them.`
                   }
                   serverScoped={!isProjectScope}
                   control={
@@ -883,8 +884,10 @@ export function WorktreeCleanupSection() {
             </AdvancedSettings>
           </>
         )}
-      </>
-    </SettingsSection>
+      </SettingsSection>
+      {/* Personal build: where worktree disk space goes, with per-folder actions. */}
+      {!isProjectScope && <StorageWorktreeList />}
+    </>
   );
 }
 
