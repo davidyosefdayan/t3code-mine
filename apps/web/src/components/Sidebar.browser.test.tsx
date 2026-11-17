@@ -1125,6 +1125,8 @@ describe("sidebar thread card layout", () => {
         top: ["projectIcon", "title", "environment:wide", "spacer", "time"],
         middle: [],
         bottom: ["branch", "spacer", "pullRequest", "agents"],
+        // Personal build: our default puts the project name on the bottom line.
+        hidden: ["projectName"],
       },
       heights: [40, 58, 58, 58, 58],
       environments: 2,
@@ -1147,7 +1149,13 @@ describe("sidebar thread card layout", () => {
     stack.defer(() => style.remove());
     const previousSettings = getClientSettings();
     stack.defer(() => __setClientSettingsForTests(previousSettings));
-    __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, sidebarRowLayout: layout });
+    // Personal build: these saved layouts predate the preview line, so it stays out of them.
+    const stored: Record<string, readonly string[]> = layout;
+    const sidebarRowLayout =
+      Object.keys(stored).length === 0
+        ? stored
+        : { ...stored, hidden: [...(stored.hidden ?? []), "preview"] };
+    __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, sidebarRowLayout });
     const shortProject = project("web");
     const longName = "a-project-name-long-enough-to-crowd-any-line-it-is-placed-on";
     const remoteId = EnvironmentId.make("remote");
@@ -1267,7 +1275,10 @@ describe("sidebar thread card layout", () => {
       const card = item.querySelector<HTMLElement>("[data-testid=sidebar-row-card] > div")!;
       const reserved =
         Number.parseFloat(getComputedStyle(item).containIntrinsicSize.replace("auto ", "")) / scale;
-      expect(Math.round(item.getBoundingClientRect().height / scale), state).toBe(heights[index]);
+      // Personal build: rows have no py-0.5, so the card is the li; the table keeps upstream's heights.
+      expect(Math.round(item.getBoundingClientRect().height / scale) + 4, state).toBe(
+        heights[index],
+      );
       expect(reserved + 4, `${state} reserved`).toBe(
         ("reserved" in row ? row.reserved : heights)[index],
       );
@@ -1306,10 +1317,16 @@ describe("sidebar thread card layout", () => {
       }
       if (state === "working") {
         // The status takes the time's place: on its line, or the top line when the time is hidden.
+        // Personal build: a placed preview line holds the status instead.
+        const resolvedLayout = resolveSidebarRowLayout(sidebarRowLayout);
+        const statusItem = (["top", "middle", "bottom"] as const).some((line) =>
+          resolvedLayout[line].some((token) => token.id === "preview"),
+        )
+          ? "preview"
+          : "time";
         const timeLine =
-          (["middle", "bottom"] as const).find(
-            (line) =>
-              line in layout && (layout as Record<string, string[]>)[line]!.includes("time"),
+          (["middle", "bottom"] as const).find((line) =>
+            resolvedLayout[line].some((token) => token.id === statusItem),
           ) ?? "top";
         const walker = document.createTreeWalker(card, NodeFilter.SHOW_TEXT);
         let working: Node | null = null;

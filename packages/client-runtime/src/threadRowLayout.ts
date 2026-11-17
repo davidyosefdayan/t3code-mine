@@ -86,8 +86,24 @@ export const MOBILE_DEFAULT_STORED_LAYOUT: DefaultStoredSidebarRowLayout = {
   keep: ["middle", "bottom"],
 };
 
+/**
+ * Personal build: layouts saved with the fork's former "preview" item (status and message) put
+ * time and status, with its message, in that place instead; the separate time goes.
+ */
+function withoutFormerPreviewItem(stored: StoredSidebarRowLayout): StoredSidebarRowLayout {
+  if (!SIDEBAR_ROW_LINES.some((line) => stored[line]?.includes("preview"))) return stored;
+  return Object.fromEntries(
+    Object.entries(stored).map(([line, values]) => [
+      line,
+      values.flatMap((value) =>
+        value === "preview" ? ["time:message"] : value.split(":")[0] === "time" ? [] : [value],
+      ),
+    ]),
+  );
+}
+
 export function resolveSidebarRowLayout(
-  stored: StoredSidebarRowLayout,
+  saved: StoredSidebarRowLayout,
   defaults: DefaultStoredSidebarRowLayout = DEFAULT_STORED_SIDEBAR_ROW_LAYOUT,
 ): SidebarRowLayout {
   const placed = new Set<string>();
@@ -112,6 +128,7 @@ export function resolveSidebarRowLayout(
       key: token.id,
     });
   };
+  const stored = withoutFormerPreviewItem(saved);
   const hasStored = SIDEBAR_ROW_LINES.some((line) => (stored[line]?.length ?? 0) > 0);
   // Stored under "keep" next to the lines.
   const keep = hasStored ? stored.keep : defaults.keep;

@@ -7,6 +7,7 @@ import {
   RunId,
   RuntimeRequestId,
   TurnItemId,
+  waitingOnYouRequestId,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
@@ -25,6 +26,21 @@ import { derivePendingThreadRequests } from "./threadRequests.ts";
 const environmentId = EnvironmentId.make("environment-v2");
 
 describe("V2 client presentation", () => {
+  // Personal build: the server's Needs you stand-in is for official apps; Mine drops it.
+  it("drops the Needs you stand-in question", () => {
+    const marked = presentThreadShell(environmentId, {
+      ...v2ThreadShell,
+      pendingRuntimeRequest: {
+        id: waitingOnYouRequestId(v2ThreadShell.id),
+        kind: "user_input" as const,
+        createdAt: v2ThreadShell.updatedAt,
+        blocking: false,
+      },
+    });
+    expect(marked.hasPendingUserInput).toBe(false);
+    expect(marked.source.pendingRuntimeRequest).toBeNull();
+  });
+
   it("changes the shown working duration exactly when its label changes", () => {
     let changes = 0;
     for (let ms = -1_000; ms <= 2 * 60 * 60 * 1_000; ms += 250) {

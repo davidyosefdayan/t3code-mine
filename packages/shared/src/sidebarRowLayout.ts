@@ -18,7 +18,8 @@ const SIDEBAR_ROW_ITEM_IDS = [
   "spacer",
 ] as const;
 export type SidebarRowItemId = (typeof SIDEBAR_ROW_ITEM_IDS)[number];
-export type SidebarRowItemForm = "wide" | "compact" | "truncate" | "wrap";
+// Personal build: "message" is time and status followed by the draft, reason or latest reply.
+export type SidebarRowItemForm = "wide" | "compact" | "message" | "truncate" | "wrap";
 
 /**
  * Items with more than one look; the first form is the default. Environment and branch show as
@@ -31,6 +32,7 @@ export const SIDEBAR_ROW_ITEM_FORMS: Partial<
   environment: ["wide", "compact"],
   branch: ["wide", "compact"],
   title: ["truncate", "wrap"],
+  time: ["wide", "compact", "message"],
 };
 
 /** Lines that may collapse when a thread has nothing for them; the top line always shows. */
@@ -46,19 +48,23 @@ export type DefaultStoredSidebarRowLayout = Readonly<
 // Stored as "id" or "id:form". Spacers may repeat; every other item appears once.
 // The card as it looked before rows could be arranged, so nobody's sidebar changes until they edit
 // it. Running subagents is new; it only shows while a thread runs some.
+// Personal build: title first, then the status with its message, then the details, like a messages app.
 export const DEFAULT_STORED_SIDEBAR_ROW_LAYOUT: DefaultStoredSidebarRowLayout = {
-  top: ["projectIcon", "projectName", "spacer", "time"],
-  middle: ["title"],
+  top: ["title"],
+  middle: ["time:message"],
   bottom: [
-    "environment:wide",
+    "projectIcon",
+    "projectName",
     "spacer",
     "terminals",
     "subagents",
     "pullRequest",
     "issues",
+    "environment:compact",
     "agents",
   ],
   hidden: ["branch:wide"],
+  keep: ["middle", "bottom"],
 };
 
 // Every client receives the layout in server settings, so it stays small.

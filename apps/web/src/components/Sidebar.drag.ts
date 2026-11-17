@@ -187,6 +187,9 @@ export function createSidebarSortingStrategy(input: {
   snoozedThreadCount?: number;
   cardHeight?: number;
   slimHeight?: number;
+  /** Personal build: Pinned or Open shows a title in place of upstream's boundary line. */
+  pinnedTitled?: boolean;
+  openTitled?: boolean;
 }): SortingStrategy {
   if (input.enabled === false) return () => stationary;
   const { items } = input;
@@ -209,6 +212,7 @@ export function createSidebarSortingStrategy(input: {
       }
     }
     const groups: Record<SidebarSection, Row[]> = {
+      "waiting-on-you": [],
       pinned: [],
       active: [],
       working: [],
@@ -228,8 +232,9 @@ export function createSidebarSortingStrategy(input: {
       }
       if (item.kind === "thread" && item.hidden) continue;
       // Rows under a group heading have their own height.
+      // Personal build: every section but Snoozed and Settled shows cards.
       if (item.kind === "thread" && item.group === undefined) {
-        if (item.section === "pinned" || item.section === "active" || item.section === "working")
+        if (item.section !== "snoozed" && item.section !== "settled")
           cardHeight ??= rects[index]?.height;
         else slimHeight ??= rects[index]?.height;
       }
@@ -292,6 +297,11 @@ export function createSidebarSortingStrategy(input: {
       if (groups[name].length > 0) projected.push(...groups[name]);
       else marker(`${name}-placeholder`);
     };
+    // Personal build: "Needs you" sits above the pins and never takes a drop.
+    if (items.some((item) => item.kind === "marker" && item.marker === "waiting-on-you-header")) {
+      marker("waiting-on-you-header");
+      projected.push(...groups["waiting-on-you"]);
+    }
     marker("pinned-header");
     projected.push(...groups.pinned);
     marker("pinned-divider");
@@ -316,7 +326,8 @@ export function createSidebarSortingStrategy(input: {
       const fallback =
         item.kind === "thread" &&
         item.group === undefined &&
-        (item.section === "pinned" || item.section === "active" || item.section === "working")
+        item.section !== "snoozed" &&
+        item.section !== "settled"
           ? cardHeight
           : slimHeight;
       const moved =
@@ -326,7 +337,9 @@ export function createSidebarSortingStrategy(input: {
         (item.marker === "pinned-header" || item.marker === "pinned-divider")
       ) {
         // Each boundary cancels the list's 1px gap with a negative margin.
-        return (rect?.height ?? 0) - 1;
+        // Personal build: a title in its place keeps the gap.
+        const titled = item.marker === "pinned-header" ? input.pinnedTitled : input.openTitled;
+        return (rect?.height ?? 0) - (titled ? 0 : 1);
       }
       // A group drag shows no drop hints, so its placeholders keep their empty height.
       return item.kind === "marker" && item.marker.endsWith("placeholder")

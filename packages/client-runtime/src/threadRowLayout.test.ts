@@ -36,6 +36,16 @@ describe("stored thread row layouts", () => {
     expect(layout.keepLines).toEqual([]);
     expect(resolveSidebarRowLayout(storedSidebarRowLayout(layout))).toEqual(layout);
   });
+
+  // Personal build: the fork's former "Status and message" item becomes time and status's message look.
+  it("moves a saved status-and-message item into time and status, in its place", () => {
+    const layout = resolveSidebarRowLayout({
+      top: ["title", "spacer", "time"],
+      middle: ["preview"],
+    });
+    expect(ids(layout.top)).toEqual(["title", "spacer"]);
+    expect(layout.middle).toEqual([{ id: "time", form: "message", key: "time" }]);
+  });
 });
 
 // Mulberry32: seeded, so a failure reproduces from its iteration.

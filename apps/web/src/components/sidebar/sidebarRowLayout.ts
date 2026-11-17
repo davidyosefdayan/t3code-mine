@@ -19,6 +19,9 @@ export function sidebarRowItemFlexClassName(token: SidebarRowToken, titleStretch
         : "min-w-12 max-w-max basis-0 grow-[100]";
     case "projectName":
       return SHARED_TEXT_CLASS_NAME;
+    case "time":
+      // Personal build: with its message, the status takes the line's room and truncates.
+      return token.form === "message" ? "min-w-0 flex-1" : "shrink-0";
     case "branch":
     case "environment":
       return token.form === "compact" ? "shrink-0" : SHARED_TEXT_CLASS_NAME;

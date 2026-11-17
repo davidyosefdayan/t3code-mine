@@ -556,9 +556,11 @@ function useFormLabel() {
       ? gt`Icon only`
       : form === "wide"
         ? gt`Icon and name`
-        : form === "truncate"
-          ? gt({ context: "thread title stays on one line" })`One line`
-          : gt({ context: "thread title may wrap" })`Wrap to two lines`;
+        : form === "message"
+          ? gt`Icon, name and text`
+          : form === "truncate"
+            ? gt({ context: "thread title stays on one line" })`One line`
+            : gt({ context: "thread title may wrap" })`Wrap to two lines`;
 }
 
 /** Icon only keeps a name, such as a computer's, off the sidebar; hover still shows it. */

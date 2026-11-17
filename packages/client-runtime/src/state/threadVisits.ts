@@ -25,6 +25,9 @@ import { type ThreadOpenLedger, ThreadOpens } from "./threadSearch.ts";
 // broadcast to all shell subscribers. Unseen completions and wakes still send at once.
 export const VISIT_DISPATCH_THROTTLE_MS = 60_000;
 export const VISIT_RETRY_THROTTLE_MS = 10_000;
+// Personal build: returning to the app must stay on the open chat this long before
+// it counts as read, so passing through it on the way to another chat doesn't.
+export const RETURN_TO_VIEW_DWELL_MS = 5_000;
 
 const IDLE_TRACKER: Atom.Atom<void> = Atom.make(undefined).pipe(
   Atom.withLabel("thread-visit-tracker:idle"),
@@ -60,8 +63,10 @@ export interface ThreadVisitTrackerOptions {
    */
   readonly markLocalVisit?: (ref: ScopedThreadRef, visitedAt: string) => void;
   /**
-   * Whether the user can see the thread right now. While false, nothing is
-   * recorded; the open and the watermark catch up when it turns true.
+   * Personal build: whether the user can see the app (window in front and
+   * focused). While false the watermark holds, so a reply that lands in a chat
+   * left open behind another app or window stays unread until you come back and
+   * stay on it for `RETURN_TO_VIEW_DWELL_MS`.
    */
   readonly viewingAtom?: Atom.Atom<boolean>;
 }
@@ -110,6 +115,9 @@ function startThreadVisitTracker(hooks: ThreadVisitTrackerHooks) {
   let active = true;
   let lastDispatchAt = 0;
   let cancelTimer: (() => void) | undefined;
+  // Personal build: opening the chat is deliberate, so only a return to the app starts a dwell.
+  let wasViewing = hooks.viewing();
+  let inViewSince = Number.NEGATIVE_INFINITY;
   const clearTimer = () => {
     if (cancelTimer === undefined) return;
     cancelTimer();
@@ -221,8 +229,18 @@ function startThreadVisitTracker(hooks: ThreadVisitTrackerHooks) {
 
   const onShell = (shell: VisitedShell | null) => {
     clearTimer();
+    const viewingNow = hooks.viewing();
+    if (viewingNow && !wasViewing) inViewSince = hooks.now();
+    wasViewing = viewingNow;
     if (shell === null) return;
-    if (!hooks.viewing()) return;
+    if (!viewingNow) return;
+    const inViewFor = hooks.now() - inViewSince;
+    if (inViewFor < RETURN_TO_VIEW_DWELL_MS) {
+      cancelTimer = hooks.schedule(RETURN_TO_VIEW_DWELL_MS - inViewFor, () =>
+        onShell(hooks.shell()),
+      );
+      return;
+    }
 
     const shellUpdatedAtMs = Date.parse(shell.updatedAt);
     if (Number.isNaN(shellUpdatedAtMs)) return;

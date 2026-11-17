@@ -1,5 +1,7 @@
 import { mSource, msg, select, part } from "gt-i18n";
 import type { M } from "gt-i18n";
+// Personal build: drops the Needs you stand-in question (see threadWaitingOnYou.ts).
+import { withoutWaitingOnYouRequest } from "@t3tools/contracts";
 import type {
   EnvironmentId,
   OrchestrationV2ShellSnapshot,
@@ -161,7 +163,8 @@ export function resolveListedAncestorThreadRef(
 }
 
 const requestOf = (thread: OrchestrationV2ThreadShell): PendingSubagentRequest | null => {
-  const kind = thread.pendingRuntimeRequest?.kind;
+  // Personal build: the Needs you stand-in question isn't a real request.
+  const kind = withoutWaitingOnYouRequest(thread).pendingRuntimeRequest?.kind;
   if (kind === undefined || kind === "auth_refresh") return null;
   return kind === "user_input" ? "user_input" : "approval";
 };

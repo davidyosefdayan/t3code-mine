@@ -1,4 +1,9 @@
-import { CommandId, type ModelSelection, type RunId, type ThreadId } from "@t3tools/contracts";
+import {
+  CommandId,
+  type ModelSelection,
+  type RunId,
+  type ThreadId,
+} from "@t3tools/contracts";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";
@@ -34,6 +39,8 @@ import {
   forkSideChat,
   forkThreadFromRun,
   markThreadUnread,
+  clearThreadWaitingOnYou,
+  setThreadAutoCompact,
   mergeThreadBack,
   promoteQueuedRun,
   reorderQueuedRun,
@@ -263,6 +270,8 @@ export function createThreadEnvironmentAtoms<R, E>(
     reorderActive: threadCommand("reorder-active", reorderActiveThread),
     visit: threadCommand("visit", visitThread),
     markUnread: threadCommand("mark-unread", markThreadUnread),
+    clearWaitingOnYou: threadCommand("clear-waiting-on-you", clearThreadWaitingOnYou),
+    setAutoCompact: threadCommand("set-auto-compact", setThreadAutoCompact),
     updateMetadata: threadCommand("update-metadata", updateThreadMetadata),
     linkPullRequest: threadCommand("link-pull-request", linkThreadPullRequest),
     unlinkPullRequest: threadCommand("unlink-pull-request", unlinkThreadPullRequest),

@@ -1,3 +1,4 @@
+import { withoutWaitingOnYouRequest } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 
 import type {
@@ -16,7 +17,8 @@ import type { ThreadShellUpdate } from "./threadCommandQueue.ts";
 // Until accepted, a thread with work or a question in progress stays: the server may refuse it.
 export const settle: ThreadShellUpdate = (thread, now, accepted) =>
   !accepted &&
-  (thread.pendingRuntimeRequest !== null ||
+  // Personal build: the Needs you stand-in question doesn't hold a settle (threadWaitingOnYou.ts).
+  (withoutWaitingOnYouRequest(thread).pendingRuntimeRequest !== null ||
     ["preparing", "queued", "starting", "running", "waiting"].includes(thread.status))
     ? thread
     : {

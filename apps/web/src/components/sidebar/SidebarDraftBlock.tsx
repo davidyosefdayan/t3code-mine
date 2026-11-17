@@ -40,6 +40,7 @@ import {
 } from "./SidebarThreadRow";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { resolveSidebarRowLines, type SidebarRowLayout } from "./sidebarRowLayout";
+import { SidebarSectionHeader } from "./SidebarListMarkers";
 
 /**
  * As tall as a thread card with something for every item on the layout, but never shorter than the
@@ -371,6 +372,8 @@ export const SidebarDraftBlock = memo(function SidebarDraftBlock(props: {
     source: ContextMenuSource,
   ) => void;
   onFileDropDraft: (draftId: DraftId, files: File[]) => void;
+  expanded: boolean;
+  onToggle: () => void;
 }) {
   const pendingOwners = usePendingKeyOwners();
   const gt = useGT();
@@ -399,10 +402,17 @@ export const SidebarDraftBlock = memo(function SidebarDraftBlock(props: {
     return null;
   }
   const cardHeight = `${draftCardHeightRem(props.layout)}rem`;
+  // Personal build: drafts are their own group at the top of the list.
   return (
     <>
-      {drafts.map(({ composer, draftId, session }) => {
+      <SidebarSectionHeader
+        label="New threads"
+        count={drafts.length}
+        toggle={{ expanded: props.expanded, onToggle: props.onToggle }}
+      />
+      {(props.expanded ? drafts : []).map(({ composer, draftId, session }) => {
         const projectKey = `${session.environmentId}:${session.projectId}`;
+        const project = props.projectByKey.get(projectKey) ?? null;
         return (
           <SidebarDraftRow
             key={draftId}
@@ -412,7 +422,7 @@ export const SidebarDraftBlock = memo(function SidebarDraftBlock(props: {
               draftTerminalLabel(session, props.terminalLabels) ??
               (pendingOwners.has(draftId) ? gt`API key` : null)
             }
-            project={props.projectByKey.get(projectKey) ?? null}
+            project={project}
             projectIconFallbacks={
               props.projectIconFallbacksByKey?.get(projectKey) ?? EMPTY_PROJECTS
             }
@@ -427,11 +437,6 @@ export const SidebarDraftBlock = memo(function SidebarDraftBlock(props: {
           />
         );
       })}
-      <li
-        aria-hidden
-        data-testid="sidebar-draft-divider"
-        className="mx-2.5 my-1.5 h-px list-none bg-sidebar-border/60"
-      />
     </>
   );
 });
