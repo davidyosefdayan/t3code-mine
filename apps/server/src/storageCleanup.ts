@@ -3,6 +3,7 @@ import * as NodeFSP from "node:fs/promises";
 import {
   CheckpointScopeId,
   GitCommandError,
+  isWaitingOnYouRequest,
   OrchestrationV2AppThreadJson,
   OrchestrationV2ProviderSessionJson,
   StorageCleanupReportEntry,
@@ -202,7 +203,9 @@ function threadIdle(
       thread.status === "cancelled" ||
       thread.status === "rolled_back") &&
     (thread.pendingBackgroundTasks?.length ?? 0) === 0 &&
-    thread.pendingRuntimeRequest === null &&
+    // Personal build: the Needs you stand-in isn't a real request.
+    (thread.pendingRuntimeRequest === null ||
+      isWaitingOnYouRequest(thread.pendingRuntimeRequest)) &&
     !threadHasQueuedTurnStart(thread, now) &&
     !heldForLimitRecovery(thread, now, settings)
   );
