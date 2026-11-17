@@ -10,6 +10,7 @@ import {
 import { getLocalStorageItem, useLocalStorage } from "../hooks/useLocalStorage";
 import { randomUUID } from "../lib/utils";
 import { Button } from "./ui/button";
+import { SavedViewsIconTrigger } from "./SavedViewsIconTrigger";
 import {
   Dialog,
   DialogDescription,
@@ -55,10 +56,13 @@ export function SavedViewsMenu<Preferences extends Stored, Stored, Encoded>({
   kind,
   preferences,
   onApply,
+  compact = false,
 }: {
   kind: SavedViewsKind<Preferences, Stored, Encoded>;
   preferences: Preferences;
   onApply: (preferences: Preferences) => void;
+  /** Personal build: an icon for a sidebar list's search bar. */
+  compact?: boolean;
 }) {
   const gt = useGT();
   const messages = useMessages();
@@ -149,7 +153,16 @@ export function SavedViewsMenu<Preferences extends Stored, Stored, Encoded>({
       <Menu>
         <SharedTooltipTrigger
           render={
-            <MenuTrigger render={<Button variant="outline" />} aria-label={savedViewsLabel} />
+            <MenuTrigger
+              render={
+                compact ? (
+                  <SavedViewsIconTrigger active={selectedView !== undefined} />
+                ) : (
+                  <Button variant="outline" />
+                )
+              }
+              aria-label={savedViewsLabel}
+            />
           }
           label={
             selectedView ? (

@@ -8,7 +8,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
-import { useLocation, useMatches, useRouter, type AnyRouter } from "@tanstack/react-router";
+import { useLocation, useRouter, type AnyRouter } from "@tanstack/react-router";
 
 import { moveWorkspaceFocus, workspaceAreaProps } from "../lib/workspaceFocus";
 import { isCommandPaletteOpen } from "../commandPaletteBus";
@@ -33,7 +33,8 @@ import { isRightPanelOpen, selectActiveRightPanel, useRightPanelStore } from "..
 import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../terminalUiStateStore";
 import { cn, isMacPlatform } from "../lib/utils";
 import { primaryServerKeybindingsAtom } from "../state/server";
-import { useClientSettings, useEnvironmentIdentificationMode } from "../hooks/useSettings";
+import { useClientSettings } from "../hooks/useSettings";
+import { useRenderedPathname } from "../hooks/useRenderedPathname";
 import {
   PanelAnimationSuppressionProvider,
   usePanelAnimationSettings,
@@ -42,11 +43,18 @@ import {
 import { BackgroundThreadAnnouncer } from "./BackgroundThreadAnnouncer";
 import { HistorySwipeNavigation } from "./HistorySwipeNavigation";
 import { RecentThreadSwitcher } from "./recentThreads/RecentThreadSwitcher";
+import { NeedsYouDockBadge } from "./needsYouCount";
 import ThreadSidebar from "./Sidebar";
-import { SidebarBrandWidthProbe } from "./sidebar/SidebarChrome";
-import { isAppModalPage } from "./sidebar/mainAppLocation";
+import { SettingsSidebarNav } from "./settings/SettingsSidebarNav";
+import { AppRail } from "./sidebar/AppRail";
+import { AppTopBar } from "./sidebar/AppTopBar";
+import { PullRequestsSidebarNav } from "./pullRequest/PullRequestsSidebarNav";
+import { IssuesSidebarNav } from "./issue/IssuesSidebarNav";
+import { UsageSidebarNav } from "./usage/UsageSidebarNav";
+import { SkillsSidebarNav } from "./skills/SkillsSidebarNav";
+import { PageSidebarHeader } from "./sidebar/PageSidebarChrome";
 import type { SidebarRouteReveal } from "./sidebar/routeReveal";
-import { useSidebarStageBackdropVariant } from "./SidebarStageBackdrop";
+import { useProjects } from "../state/entities";
 import {
   clampThreadSidebarWidth,
   resolveInitialThreadSidebarWidth,
@@ -68,8 +76,6 @@ import { appAtomRegistry } from "../rpc/atomRegistry";
 import { registerCommands, registerMenuAction } from "../shortcuts/dispatcher";
 import { resolveThreadRouteRef } from "../threadRoutes";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
-
-const MACOS_TRAFFIC_LIGHTS_LEFT_INSET = "var(--desktop-window-controls-inset, 90px)";
 
 function subscribeToViewportWidth(onChange: () => void): () => void {
   window.addEventListener("resize", onChange);
@@ -238,7 +244,8 @@ function registerThreadUndoCommands(
   router: AnyRouter,
   readSidebarVisible: () => boolean,
 ): () => void {
-  const threadSidebarShown = () => !isAppModalPage(router.state.location.pathname);
+  // Personal build: undo belongs to the thread list's notice, so only its pages claim mod+z.
+  const threadSidebarShown = () => isThreadListPage(router.state.location.pathname);
   const unregister = registerCommands(
     {},
     {
@@ -326,8 +333,6 @@ function SidebarControl({ showSidebar }: { readonly showSidebar: boolean }) {
   const { toggleSidebar } = useSidebar();
   const mobileSidebarSheetMounted = useMobileSidebarSheetMounted();
   const isSidebarVisible = useSidebarVisibility();
-  const environmentIdentificationMode = useEnvironmentIdentificationMode();
-  const stageBackdropVariant = useSidebarStageBackdropVariant(environmentIdentificationMode);
   const shortcutLabel = shortcutLabelForCommand(keybindings, "sidebar.toggle", {
     context: { usagePageOpen },
   });
@@ -388,11 +393,16 @@ function SidebarControl({ showSidebar }: { readonly showSidebar: boolean }) {
   );
 
   return (
+    // mr-px mirrors the right-side controls' border compensation. Personal build: the
+    // list collapses from its own header; this button only reopens a closed list.
     <div
       ref={appShellCommandsRef}
       className={cn(
-        "pointer-events-none fixed left-[var(--workspace-controls-left)] top-[var(--workspace-controls-top)] z-50 flex h-[var(--workspace-topbar-height)] items-center",
+        "pointer-events-none fixed left-[calc(var(--workspace-controls-left)+0.5rem)] top-[calc(var(--workspace-controls-top)+0.5rem)] z-50 ml-px flex h-[var(--workspace-topbar-height)] items-center",
         mobileSidebarSheetMounted && "hidden",
+        isSidebarVisible && "hidden",
+        // Personal build: follows a drag before it commits, like the panel's corners.
+        "[[data-sidebar-drag-state=collapsed]_&]:flex! [[data-sidebar-drag-state=expanded]_&]:hidden!",
       )}
       data-sidebar-control=""
     >
@@ -400,11 +410,8 @@ function SidebarControl({ showSidebar }: { readonly showSidebar: boolean }) {
         <SharedTooltipTrigger
           render={
             <SidebarTrigger
-              variant={isSidebarVisible && stageBackdropVariant ? "media-navigation" : "ghost"}
-              className={cn(
-                "pointer-events-auto",
-                isSidebarVisible && stageBackdropVariant && "relative top-auto translate-y-0",
-              )}
+              variant="ghost"
+              className="pointer-events-auto"
               aria-label={gt`Toggle main sidebar`}
             />
           }
@@ -420,6 +427,95 @@ function SidebarControl({ showSidebar }: { readonly showSidebar: boolean }) {
   );
 }
 
+// Settings swaps the thread sidebar out of the tree. Keep the lightweight
+// project projection subscribed so returning to a draft never renders the
+// zero-project state while the environment snapshot reconnects.
+function ProjectProjectionRetention() {
+  useProjects();
+  return null;
+}
+
+// Personal build: pages that show the thread list (see resolvePageSidebar).
+function isThreadListPage(pathname: string): boolean {
+  return !(
+    pathname === "/settings" ||
+    pathname.startsWith("/settings/") ||
+    pathname.startsWith("/usage") ||
+    pathname.startsWith("/pull-requests") ||
+    pathname.startsWith("/issues") ||
+    pathname.startsWith("/skills")
+  );
+}
+
+// Personal build: each page of the app shows its own sidebar next to the rail,
+// or none. A page without one renders like a collapsed sidebar. New pages
+// default to the thread list until they are given a sidebar of their own here.
+function resolvePageSidebar(
+  pathname: string,
+  routeReveal: SidebarRouteReveal,
+  gt: ReturnType<typeof useGT>,
+): { label: string; content: ReactNode } | null {
+  if (pathname === "/settings" || pathname.startsWith("/settings/")) {
+    return {
+      label: gt`Settings`,
+      content: (
+        <>
+          <PageSidebarHeader isElectron={isElectron} title={gt`Settings`} />
+          <SettingsSidebarNav pathname={pathname} />
+        </>
+      ),
+    };
+  }
+  if (pathname.startsWith("/usage")) {
+    return {
+      label: gt`Usage`,
+      content: (
+        <>
+          <PageSidebarHeader isElectron={isElectron} title={gt`Usage`} />
+          <UsageSidebarNav />
+        </>
+      ),
+    };
+  }
+  if (pathname.startsWith("/skills")) {
+    return {
+      label: gt`Skills`,
+      content: (
+        <>
+          <PageSidebarHeader isElectron={isElectron} title={gt`Skills`} />
+          <SkillsSidebarNav />
+        </>
+      ),
+    };
+  }
+  if (pathname.startsWith("/pull-requests")) {
+    return {
+      label: gt`Pull requests`,
+      content: (
+        <>
+          <PageSidebarHeader isElectron={isElectron} title={gt`Pull requests`} />
+          <PullRequestsSidebarNav />
+        </>
+      ),
+    };
+  }
+  if (pathname.startsWith("/issues")) {
+    return {
+      label: gt`Issues`,
+      content: (
+        <>
+          <PageSidebarHeader isElectron={isElectron} title={gt`Issues`} />
+          <IssuesSidebarNav />
+        </>
+      ),
+    };
+  }
+  return {
+    label: gt`Threads`,
+    content: <ThreadSidebar routeReveal={routeReveal} />,
+  };
+}
+
 export function AppSidebarLayout({
   children,
   showSidebar = true,
@@ -428,28 +524,25 @@ export function AppSidebarLayout({
   showSidebar?: boolean;
 }) {
   const gt = useGT();
-  const sidebarArea = workspaceAreaProps("sidebar", 0, gt`Threads`);
   const [sidebarRouteReveal] = useState<SidebarRouteReveal>(() => ({
     observedKey: null,
     pendingKey: null,
   }));
   const { active: panelAnimationsActive, durationMs: panelAnimationDurationMs } =
     usePanelAnimationSettings();
-  // The rendered route, not the location: a navigation moves the location one commit before
-  // its route renders, and suppressing from there rendered the outgoing thread once more.
-  const renderedPathname = useMatches({ select: (matches) => matches.at(-1)?.pathname ?? "" });
-  const panelAnimationsSuppressed = usePanelNavigationSuppression(
-    renderedPathname,
-    panelAnimationsActive,
-  );
+  // Personal build: the rendered page, so the page sidebar swaps in the same frame as content.
+  const pathname = useRenderedPathname();
+  const panelAnimationsSuppressed = usePanelNavigationSuppression(pathname, panelAnimationsActive);
   const routePanelAnimationsActive = panelAnimationsActive && !panelAnimationsSuppressed;
   const isMacosDesktop = macosDesktopBridge() !== null;
+  const pageSidebar = showSidebar ? resolvePageSidebar(pathname, sidebarRouteReveal, gt) : null;
+  const sidebarArea = workspaceAreaProps("sidebar", 0, pageSidebar?.label ?? gt`Sidebar`);
   const [sidebarWidth, setSidebarWidth] = useState(readInitialThreadSidebarWidth);
   // A clamped drag may not change width, so viewport changes need a separate subscription.
   const viewportWidth = useSyncExternalStore(subscribeToViewportWidth, readViewportWidth);
-  const [brandWidth, setBrandWidth] = useState(0);
+  // Personal build: the app name lives in the top bar, so no brand sets the minimum.
   const interfaceFontSize = useClientSettings((settings) => settings.fontSizeInterface);
-  const sidebarMinimumWidth = resolveThreadSidebarMinimumWidth(brandWidth, interfaceFontSize);
+  const sidebarMinimumWidth = resolveThreadSidebarMinimumWidth(0, interfaceFontSize);
   const sidebarMaximumWidth = resolveThreadSidebarMaximumWidth(viewportWidth, sidebarMinimumWidth);
   const resetSidebarWidth = () => {
     try {
@@ -463,15 +556,26 @@ export function AppSidebarLayout({
     subscribeToWindowFullscreen,
     readWindowFullscreen,
   );
-  const windowControlsInsetStyle = (
-    isMacosDesktop && !isWindowFullscreen
-      ? { "--workspace-controls-left": MACOS_TRAFFIC_LIGHTS_LEFT_INSET }
-      : {}
-  ) as CSSProperties;
   const sidebarProviderStyle = {
-    "--sidebar-width": `${clampThreadSidebarWidth(sidebarWidth, sidebarMinimumWidth, sidebarMaximumWidth)}px`,
+    // Personal build: shell geometry for the top bar and rail. The desktop app mirrors
+    // these numbers in macosWindowButtonPosition (DesktopWindow.ts); change both together.
+    // The start clears the macOS window buttons (18pt in, 54pt wide) with a 24pt gap.
+    "--app-topbar-start": isMacosDesktop && !isWindowFullscreen ? "6rem" : "1rem",
+    "--app-rail-inset": "1.125rem",
+    "--workspace-controls-top": "var(--app-topbar-height)",
+    // Native window buttons on Windows and Linux sit in the top bar, so panel
+    // headers below it need not leave room for them.
+    "--workspace-controls-right": "calc(env(safe-area-inset-right) + 0.75rem)",
+    "--workspace-native-controls-inset": "0px",
+    // Personal build: whole pixels, so the thread list and chat meet without a seam.
+    "--sidebar-width": `${Math.round(clampThreadSidebarWidth(sidebarWidth, sidebarMinimumWidth, sidebarMaximumWidth))}px`,
     "--panel-animation-duration": `${panelAnimationDurationMs}ms`,
-    ...windowControlsInsetStyle,
+    // Panel titlebar controls start just inside the panel, right of the rail.
+    "--workspace-controls-left": "calc(var(--app-rail-width) + 0.25rem)",
+    // Collapsed-list title inset is padding inside the panel, so it is measured
+    // from the panel edge (the reopen button sits 0.75rem in), not the window.
+    "--workspace-titlebar-content-left":
+      "calc(0.75rem + var(--workspace-titlebar-control-size) + var(--workspace-titlebar-control-gap))",
   } as CSSProperties;
 
   return (
@@ -483,36 +587,36 @@ export function AppSidebarLayout({
         storageKey="chat_thread_sidebar_open"
         style={sidebarProviderStyle}
       >
-        {showSidebar ? (
-          <>
-            <SidebarBrandWidthProbe isElectron={isElectron} onWidthChange={setBrandWidth} />
-            <Sidebar
-              side="left"
-              collapsible="offcanvas"
-              data-app-sidebar=""
-              {...sidebarArea}
-              role="navigation"
-              aria-label={gt`Threads`}
-              resizable={{
-                collapseOnResize: true,
-                maxWidth: sidebarMaximumWidth,
-                minWidth: sidebarMinimumWidth,
-                shouldAcceptWidth: ({ currentWidth, nextWidth, wrapper }) =>
-                  nextWidth <= currentWidth ||
-                  wrapper.clientWidth - nextWidth >= THREAD_MAIN_CONTENT_MIN_WIDTH,
-                storageKey: THREAD_SIDEBAR_WIDTH_STORAGE_KEY,
-                onResize: setSidebarWidth,
-              }}
-              style={windowControlsInsetStyle}
-            >
-              <ThreadSidebar routeReveal={sidebarRouteReveal} />
-              <SidebarRail onDoubleClick={resetSidebarWidth} />
-            </Sidebar>
-          </>
-        ) : null}
+        <ProjectProjectionRetention />
+        <AppTopBar />
+        <AppRail />
+        <Sidebar
+          side="left"
+          variant="inset"
+          collapsible="offcanvas"
+          data-app-sidebar=""
+          {...sidebarArea}
+          role="navigation"
+          aria-label={pageSidebar?.label ?? gt`Sidebar`}
+          absent={pageSidebar === null}
+          resizable={{
+            collapseOnResize: true,
+            maxWidth: sidebarMaximumWidth,
+            minWidth: sidebarMinimumWidth,
+            shouldAcceptWidth: ({ currentWidth, nextWidth, wrapper }) =>
+              nextWidth <= currentWidth ||
+              wrapper.clientWidth - nextWidth >= THREAD_MAIN_CONTENT_MIN_WIDTH,
+            storageKey: THREAD_SIDEBAR_WIDTH_STORAGE_KEY,
+            onResize: setSidebarWidth,
+          }}
+        >
+          {pageSidebar?.content}
+          <SidebarRail onDoubleClick={resetSidebarWidth} />
+        </Sidebar>
         {children}
         <BackgroundThreadAnnouncer />
         <RecentThreadSwitcher />
+        <NeedsYouDockBadge />
         <SidebarControl showSidebar={showSidebar} />
         {isElectron ? <HistorySwipeNavigation /> : null}
       </SidebarProvider>

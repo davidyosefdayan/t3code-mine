@@ -235,6 +235,7 @@ export function TimelineMinimap({
             onMouseDown={(event) => event.preventDefault()}
             type="button"
           >
+            {/* Personal build: no guide line beside the ticks. */}
             {marks.map((markItems, index) => {
               const top = `${resolveTimelineMinimapTopPercent(index, markCount)}%`;
               const activeDistance =

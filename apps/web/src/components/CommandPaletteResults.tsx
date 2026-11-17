@@ -332,7 +332,7 @@ const CommandPaletteResultRow = memo(function CommandPaletteResultRow(props: {
           <Spinner size="sm" tone="muted" />
         </span>
       ) : null}
-      {props.item.kind === "action" && props.item.pin ? (
+      {props.item.pin ? (
         <ProjectPinButton
           name={props.item.pin.name}
           pinned={props.item.pin.pinned}

@@ -23,7 +23,8 @@ import {
   resolveThemeLabelCollisions,
   truncateThemeName,
 } from "@t3tools/shared/vscodeThemeImport";
-import { isReservedThemeId } from "@t3tools/shared/themeFile";
+// Personal build: the fork's theme ids are reserved too.
+import { isReservedThemeId } from "~/themePalette";
 import { Alert } from "../ui/alert";
 import { Button } from "../ui/button";
 import { Dialog, DialogHeader, DialogPanel, DialogPopup, DialogTitle } from "../ui/dialog";

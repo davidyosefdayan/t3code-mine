@@ -9,7 +9,7 @@ import {
 } from "@t3tools/contracts";
 import { FolderGit2Icon, LayersIcon, ListFilterIcon, TagIcon, UserIcon } from "lucide-react";
 import { T, useGT, plural, part } from "gt-react";
-import { useState, type ReactNode } from "react";
+import { useState, type ReactElement, type ReactNode } from "react";
 
 import { Button } from "~/components/ui/button";
 import {
@@ -60,6 +60,8 @@ export function IssueFiltersMenu(props: {
   projects: ReadonlyArray<ProjectFaviconProject & { readonly id: ProjectId }>;
   hiddenProjects: ReadonlySet<string>;
   onHiddenProjects: (hidden: ReadonlyArray<readonly [EnvironmentId, ProjectId]>) => void;
+  /** Personal build: the Issues sidebar's filter icon, which draws its own content. */
+  renderTrigger?: (filterCount: number) => ReactElement;
 }) {
   const gt = useGT();
   const [open, setOpen] = useState(false);
@@ -74,7 +76,7 @@ export function IssueFiltersMenu(props: {
   const scopes = open ? props.scopes : [];
   return (
     <Menu onOpenChange={setOpen}>
-      <MenuTrigger render={<Button variant="outline" />}>
+      <MenuTrigger render={props.renderTrigger?.(count) ?? <Button variant="outline" />}>
         <ListFilterIcon className="size-4" />
         <span>
           <T>Filters</T>

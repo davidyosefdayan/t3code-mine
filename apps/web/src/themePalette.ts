@@ -29,7 +29,6 @@ import {
   getThemeColorsForMode,
   getThemeModes,
   isRecord,
-  isReservedThemeId,
   isThemeAppearance,
   isThemeCss,
   isThemeId,
@@ -51,10 +50,12 @@ import {
   RESERVED_THEME_IDS,
   APP_THEME_VARIABLES,
   THEME_COLOR_ROLES,
+  THEME_RAIL_ROLES,
   type ThemeAppearance,
   type ThemeColorRole,
   type ThemeColors,
   type ThemeDefinition,
+  type ThemeRailRole,
   type ThemeSyntax,
   type ThemeVariants,
 } from "@t3tools/shared/themePalettes";
@@ -70,6 +71,7 @@ import {
   type MarkedText,
 } from "@t3tools/client-runtime/errors";
 import { appAtomRegistry, subscribeAtomChanges } from "./rpc/atomRegistry";
+import { MINE_THEMES } from "./mineThemes";
 import { applyThemeBackground } from "./themeBackground";
 import { applyThemeCss } from "./themeCss";
 import { themeServerEnvironmentThemesAtom } from "./state/server";
@@ -114,7 +116,40 @@ const LEGACY_T3_CHAT_DARK_THEME_ID = "t3-chat-dark";
 export const ThemePreference = Schema.String;
 export type ThemePreference = typeof ThemePreference.Type;
 
-const THEME_COLOR_ROLE_SET: ReadonlySet<string> = new Set(THEME_COLOR_ROLES);
+// Personal build: the fork's built-in theme ids are reserved like upstream's, and the
+// optional rail roles are kept.
+const RESERVED_IDS: ReadonlySet<string> = new Set([
+  ...RESERVED_THEME_IDS,
+  ...MINE_THEMES.map((theme) => theme.id),
+]);
+const THEME_COLOR_ROLE_SET: ReadonlySet<string> = new Set([...THEME_COLOR_ROLES, ...THEME_RAIL_ROLES]);
+type AnyThemeColorRole = ThemeColorRole | ThemeRailRole;
+
+export function isReservedThemeId(themeId: string): boolean {
+  return RESERVED_IDS.has(themeId);
+}
+
+// Personal build: a theme icon is a small image data URL (or a bundled app path).
+const MAX_THEME_ICON_LENGTH = 400_000;
+function isThemeIcon(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    value.length <= MAX_THEME_ICON_LENGTH &&
+    (/^data:image\/(png|jpeg|webp|gif);base64,[a-z0-9+/=]+$/i.test(value) ||
+      /^\/palette-icons\/[a-z0-9-]+\.png$/.test(value))
+  );
+}
+
+// Personal build: a theme's photo is a data URL (or a bundled theme backdrop), stored with the theme.
+export const MAX_THEME_BACKDROP_LENGTH = 1_500_000;
+function isThemeBackdrop(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    value.length <= MAX_THEME_BACKDROP_LENGTH &&
+    (/^data:image\/(png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(value) ||
+      /^\/theme-backdrops\/[a-z0-9-]+\.jpg$/.test(value))
+  );
+}
 export type ThemePreferenceMode = ThemeAppearance | "system";
 
 const customThemeListeners = new Set<() => void>();
@@ -174,12 +209,12 @@ function setThemePreviewAppearance(appearance: ThemeAppearance | null): void {
 
 function lenientThemeColorOverrides(
   value: Readonly<Record<string, unknown>>,
-): Partial<Record<ThemeColorRole, string>> {
-  const overrides: Partial<Record<ThemeColorRole, string>> = {};
+): Partial<Record<AnyThemeColorRole, string>> {
+  const overrides: Partial<Record<AnyThemeColorRole, string>> = {};
   for (const [role, color] of Object.entries(value)) {
     const normalized = toCanonicalThemeColor(color);
     if (THEME_COLOR_ROLE_SET.has(role) && normalized) {
-      overrides[role as ThemeColorRole] = normalized;
+      overrides[role as AnyThemeColorRole] = normalized;
     }
   }
   return overrides;
@@ -211,7 +246,7 @@ function parseStoredThemeVariants(
 
 function parseStoredTheme(value: unknown): ThemeDefinition | null {
   if (!isRecord(value)) return null;
-  if (!isThemeId(value.id) || RESERVED_THEME_IDS.has(value.id)) return null;
+  if (!isThemeId(value.id) || RESERVED_IDS.has(value.id)) return null;
   if (!isThemeLabel(value.label) || !isThemeAppearance(value.appearance)) return null;
   const colors = parseStoredThemeColors(value.colors, value.appearance);
   if (!colors) return null;
@@ -230,6 +265,9 @@ function parseStoredTheme(value: unknown): ThemeDefinition | null {
     ...(collection ? { collection } : {}),
     ...(value.managed === true ? { managed: true } : {}),
     ...(isThemeCss(value.css) && value.css.length > 0 ? { css: value.css } : {}),
+    ...(isThemeIcon(value.icon) ? { icon: value.icon } : {}),
+    ...(isThemeIcon(value.iconDark) ? { iconDark: value.iconDark } : {}),
+    ...(isThemeBackdrop(value.backdrop) ? { backdrop: value.backdrop } : {}),
   };
 }
 
@@ -348,7 +386,7 @@ export function publishedThemeDefinitions(
 ): ReadonlyArray<ThemeDefinition> {
   return themes
     .filter((theme) => {
-      if (isReservedThemeId(theme.id)) return false;
+      if (RESERVED_IDS.has(theme.id)) return false;
       if (theme.canvas !== undefined && theme.accent !== undefined) return true;
       const otherAppearance = theme.appearance === "dark" ? "light" : "dark";
       return [theme.colors, theme.variants?.[otherAppearance]].some(
@@ -536,7 +574,11 @@ function applyContextChipVariables(root: HTMLElement, colors: ThemeColors): void
   }
 }
 
-const BUILT_IN_THEME_DEFINITIONS: ReadonlyArray<ThemeDefinition> = BUILT_IN_THEMES;
+// Personal build: the fork's themes come first.
+const BUILT_IN_THEME_DEFINITIONS: ReadonlyArray<ThemeDefinition> = [
+  ...MINE_THEMES,
+  ...BUILT_IN_THEMES,
+];
 
 export function getThemeDefinition(theme: ThemePreference): ThemeDefinition | null {
   const themeId = themeIdFromPreference(theme);
@@ -649,7 +691,7 @@ function storedThemeHasCollectionId(storedTheme: unknown, collectionId: string):
 }
 
 export function installCustomTheme(theme: ThemeDefinition): ThemeDefinition {
-  if (RESERVED_THEME_IDS.has(theme.id)) {
+  if (RESERVED_IDS.has(theme.id)) {
     throw translatableError(msg`The theme id "${{ id: theme.id }}" is reserved.`);
   }
   const library = getWritableCustomThemeLibrary();
@@ -666,7 +708,7 @@ export function installCustomTheme(theme: ThemeDefinition): ThemeDefinition {
 }
 
 export function updateCustomTheme(theme: ThemeDefinition): ThemeDefinition {
-  if (RESERVED_THEME_IDS.has(theme.id)) {
+  if (RESERVED_IDS.has(theme.id)) {
     throw translatableError(msg`The theme id "${{ id: theme.id }}" is reserved.`);
   }
 
@@ -732,7 +774,7 @@ export function replaceCustomThemeCollection(
     }
   }
   const conflictingTheme = replacement.find(
-    (theme) => RESERVED_THEME_IDS.has(theme.id) || occupiedIds.has(theme.id),
+    (theme) => RESERVED_IDS.has(theme.id) || occupiedIds.has(theme.id),
   );
   if (conflictingTheme) {
     throw translatableError(
@@ -778,7 +820,18 @@ export function removeCustomThemes(themeIds: ReadonlyArray<string>): void {
 }
 
 export function parseThemeFile(value: unknown, resolve?: MessageResolver): ThemeDefinition {
-  return parseSharedThemeFile(value, resolve);
+  // Personal build: the fork's theme ids are reserved, and files may carry an icon and a photo.
+  if (isRecord(value) && typeof value.id === "string" && RESERVED_IDS.has(value.id)) {
+    throw new Error(`The theme id "${value.id}" is reserved.`);
+  }
+  const theme = parseSharedThemeFile(value, resolve);
+  if (!isRecord(value)) return theme;
+  return {
+    ...theme,
+    ...(isThemeIcon(value.icon) ? { icon: value.icon } : {}),
+    ...(isThemeIcon(value.iconDark) ? { iconDark: value.iconDark } : {}),
+    ...(isThemeBackdrop(value.backdrop) ? { backdrop: value.backdrop } : {}),
+  };
 }
 
 /** A copy of `theme` under `name` and the id it derives. The collection stays behind. */
@@ -803,8 +856,45 @@ export function serializeThemeFile(theme: ThemeDefinition): string {
     ...(canonicalTheme.managed ? { managed: true } : {}),
     ...(canonicalTheme.css ? { css: canonicalTheme.css } : {}),
     ...(canonicalTheme.syntax ? { syntax: canonicalTheme.syntax } : {}),
+    ...(canonicalTheme.icon ? { icon: canonicalTheme.icon } : {}),
+    ...(canonicalTheme.iconDark ? { iconDark: canonicalTheme.iconDark } : {}),
+    ...(canonicalTheme.backdrop ? { backdrop: canonicalTheme.backdrop } : {}),
   };
   return `${JSON.stringify(file, null, 2)}\n`;
+}
+
+// Rail roles are optional, so a theme without them must clear the previous theme's.
+function setAppThemeVariables(root: HTMLElement, colors: ThemeColors): void {
+  // Personal build: a dark rail in light mode needs light-on-dark controls.
+  if (colors.railForeground) root.dataset.railInk = "light";
+  else delete root.dataset.railInk;
+  for (const role of [...THEME_COLOR_ROLES, ...THEME_RAIL_ROLES]) {
+    const value = colors[role];
+    if (value !== undefined && isThemeColor(value)) {
+      root.style.setProperty(APP_THEME_VARIABLES[role], value);
+    } else {
+      root.style.removeProperty(APP_THEME_VARIABLES[role]);
+    }
+  }
+}
+
+/** A built-in theme's own photo; otherwise the image an environment theme publishes. */
+function applyThemeBackdrop(
+  root: HTMLElement,
+  backdrop: string | undefined,
+  themeId: string | undefined,
+) {
+  if (backdrop) {
+    applyThemeBackground(undefined);
+    root.style.setProperty("--theme-background-image", `url("${backdrop}")`);
+    root.dataset.themeBackdrop = "";
+    return;
+  }
+  if ("themeBackdrop" in root.dataset) {
+    root.style.removeProperty("--theme-background-image");
+    delete root.dataset.themeBackdrop;
+  }
+  applyThemeBackground(themeId);
 }
 
 export function getThemeColorVariable(role: ThemeColorRole): string {
@@ -819,6 +909,7 @@ export function applyThemeColorPreview(
   appearance: ThemeAppearance,
   syntax: ThemeDefinition["syntax"],
   css?: string,
+  backdrop?: string,
 ): void {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
@@ -826,13 +917,11 @@ export function applyThemeColorPreview(
 
   root.dataset.themeId = THEME_PREVIEW_ID;
   root.classList.toggle("dark", appearance === "dark");
-  for (const [role, value] of Object.entries(colors) as Array<[ThemeColorRole, string]>) {
-    if (isThemeColor(value)) root.style.setProperty(APP_THEME_VARIABLES[role], value);
-  }
+  setAppThemeVariables(root, colors);
   applyContextChipVariables(root, colors);
   applyThemeCss(css);
   // A draft has no published wallpaper, so the stored theme's must not show under it.
-  applyThemeBackground(undefined);
+  applyThemeBackdrop(root, backdrop, undefined);
   setAppliedThemeSyntax(syntax);
   setThemePreviewAppearance(appearance);
 }
@@ -847,20 +936,19 @@ export function applyThemePalette(theme: ThemePreference, appearance?: ThemeAppe
   const palette = getThemeDefinition(theme);
   setAppliedThemeSyntax(palette?.syntax);
   applyThemeCss(palette?.css);
-  applyThemeBackground(palette?.id);
+  const mode = palette ? (appearance ?? legacyThemeMode(theme) ?? palette.appearance) : undefined;
+  applyThemeBackdrop(root, palette?.backdrop, palette?.id);
 
-  if (palette) {
+  if (palette && mode) {
     root.dataset.themeId = palette.id;
-    const mode = appearance ?? legacyThemeMode(theme) ?? palette.appearance;
     const colors = getThemeColorsForMode(palette, mode) ?? palette.colors;
-    for (const [role, value] of Object.entries(colors) as Array<[ThemeColorRole, string]>) {
-      root.style.setProperty(APP_THEME_VARIABLES[role], value);
-    }
+    setAppThemeVariables(root, colors);
     applyContextChipVariables(root, colors);
     return;
   }
 
   delete root.dataset.themeId;
+  delete root.dataset.railInk;
   for (const variable of Object.values(APP_THEME_VARIABLES)) {
     root.style.removeProperty(variable);
   }

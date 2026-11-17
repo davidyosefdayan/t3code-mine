@@ -218,8 +218,10 @@ import { useTheme } from "../hooks/useTheme";
 import { copyActiveReference } from "../lib/copyThreadReference";
 import { subscribeSnapShotComposerFocus } from "../lib/desktopSnapShot";
 import { useMediaQuery } from "../hooks/useMediaQuery";
+import { useElementNarrowerThan } from "../hooks/useElementNarrowerThan";
 import { FileMetadataThreadProvider } from "../hooks/FileMetadataThreadProvider";
 import { useRightPanelSheetLayout } from "../hooks/useRightPanelSheetLayout";
+import { RIGHT_PANEL_INLINE_MIN_WORKSPACE_WIDTH } from "../rightPanelLayout";
 import { PopoverCreateHandle } from "./ui/popover";
 import {
   selectThreadPanelOpen,
@@ -933,11 +935,17 @@ export default function ChatView(props: ChatViewProps) {
     view.addEventListener("dragend", clearWorkspaceFileDrag);
     return () => view.removeEventListener("dragend", clearWorkspaceFileDrag);
   }, [isWorkspaceFileDragActive, view]);
-  const prefersPlanSidebarSheet = useRightPanelSheetLayout();
+  const [workspaceLayoutElement, setWorkspaceLayoutElement] = useState<HTMLDivElement | null>(null);
+  // Personal build: the app rail and page sidebar take room the viewport query can't see, so
+  // the panel also turns into a sheet when it would squeeze the chat under its minimum.
+  const workspaceTooNarrowForInlinePanel = useElementNarrowerThan(
+    workspaceLayoutElement,
+    RIGHT_PANEL_INLINE_MIN_WORKSPACE_WIDTH,
+  );
+  const prefersPlanSidebarSheet = useRightPanelSheetLayout() || workspaceTooNarrowForInlinePanel;
   const isMobileViewport = useMediaQuery("max-sm");
   // Focusing the composer without a tap raises the on-screen keyboard on touch devices.
   const isCoarsePointer = useMediaQuery({ pointer: "coarse" });
-  const [workspaceLayoutElement, setWorkspaceLayoutElement] = useState<HTMLDivElement | null>(null);
   const threadPanelPopoverAnchorRef = useRef<HTMLElement | null>(null);
   const [terminalUiLaunchContext, setTerminalUiLaunchContext] =
     useState<TerminalLaunchContext | null>(null);

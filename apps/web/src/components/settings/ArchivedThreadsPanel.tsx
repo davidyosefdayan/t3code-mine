@@ -36,6 +36,7 @@ import {
 import { useSearchableSetting } from "./settingsSearch";
 import { PageEmptyState, PageEmptyTile, PageEmptyTiles } from "../PageEmptyState";
 import { ProjectFavicon } from "../ProjectFavicon";
+import { useDelayedStatus } from "../../hooks/useDelayedStatus";
 
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { type ReactNode, useRef, useState } from "react";
@@ -114,6 +115,9 @@ export function ArchivedThreadsPanel() {
     isLoading: isLoadingArchive,
     refresh: refreshArchivedThreads,
   } = useArchivedThreadSnapshots(scope.environmentIds);
+  // Personal build: a fast load (the common local case) would flash the loading
+  // row for a frame before the list replaces it; only show it once loading lingers.
+  const showArchiveLoading = useDelayedStatus("archive", isLoadingArchive ? true : null) === true;
 
   const { groups: archivedGroups, hasMultipleEnvironments } = (() => {
     const selectedProjectKeys =
@@ -415,7 +419,9 @@ export function ArchivedThreadsPanel() {
             </PageEmptyTiles>
           </PageEmptyState>
         </SettingsSection>
-      ) : archivedGroups.length === 0 ? (
+      ) : archivedGroups.length === 0 &&
+        isLoadingArchive &&
+        !showArchiveLoading ? null : archivedGroups.length === 0 ? (
         <SettingsSection
           id={isLoadingArchive ? undefined : searchableSetting("archive").id}
           title={searchableSetting("archive").title}

@@ -11,8 +11,10 @@ import {
 import {
   RESERVED_THEME_IDS,
   THEME_COLOR_ROLES,
+  THEME_RAIL_ROLES,
   type ThemeAppearance,
   type ThemeColorRole,
+  type ThemeRailRole,
   type ThemeColors,
   type ThemeDefinition,
   type ThemeSyntax,
@@ -20,8 +22,10 @@ import {
 
 export const THEME_FILE_VERSION = 1 as const;
 
-const THEME_COLOR_ROLE_SET: ReadonlySet<string> = new Set(THEME_COLOR_ROLES);
-export type ThemeColorOverrides = Readonly<Partial<Record<ThemeColorRole, string>>>;
+// Personal build: theme files may also set the fork's optional rail roles.
+const THEME_COLOR_ROLE_SET: ReadonlySet<string> = new Set([...THEME_COLOR_ROLES, ...THEME_RAIL_ROLES]);
+type AnyThemeColorRole = ThemeColorRole | ThemeRailRole;
+export type ThemeColorOverrides = Readonly<Partial<Record<AnyThemeColorRole, string>>>;
 export type ThemeVariantOverrides = Readonly<Partial<Record<ThemeAppearance, ThemeColorOverrides>>>;
 export type ThemeCollection = Readonly<{ id: string; label: string }>;
 export type ThemeFile = Readonly<{
@@ -35,6 +39,9 @@ export type ThemeFile = Readonly<{
   managed?: boolean;
   css?: string;
   syntax?: ThemeDefinition["syntax"];
+  icon?: string;
+  iconDark?: string;
+  backdrop?: string;
 }>;
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
@@ -157,7 +164,7 @@ export function withInstalledThemeId(
 function parseThemeColorOverrides(value: unknown, resolve: M): ThemeColorOverrides {
   if (!isRecord(value)) throw localizedError(resolve, msg("Theme colors must be objects."));
 
-  const overrides: Partial<Record<ThemeColorRole, string>> = {};
+  const overrides: Partial<Record<AnyThemeColorRole, string>> = {};
   for (const [role, color] of Object.entries(value)) {
     if (!THEME_COLOR_ROLE_SET.has(role)) {
       throw localizedError(resolve, msg`"${{ role }}" is not a supported theme color role.`);
@@ -169,7 +176,7 @@ function parseThemeColorOverrides(value: unknown, resolve: M): ThemeColorOverrid
         msg`The color for "${{ role }}" must be a literal CSS color such as oklch(0.62 0.2 280).`,
       );
     }
-    overrides[role as ThemeColorRole] = normalized;
+    overrides[role as AnyThemeColorRole] = normalized;
   }
   if (Object.keys(overrides).length === 0) {
     throw localizedError(resolve, msg("Add at least one color role to the theme file."));

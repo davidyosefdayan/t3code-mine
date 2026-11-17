@@ -107,6 +107,12 @@ function reportHeight() {
 const sheet = document.getElementById("t3-theme");
 if (sheet) {
   const containScroll = new RegExp(`[#&]${CONTAIN_SCROLL_FRAGMENT_KEY}(?:&|$)`).test(location.hash);
+  // Personal build: a page inline in the chat shows the chat behind it, so photo themes show through.
+  if (containScroll && window.parent !== window)
+    (sheet.nextElementSibling ?? sheet).insertAdjacentHTML(
+      "afterend",
+      "<style>html{background:transparent}</style>",
+    );
   installTheme(sheet);
   listenForLinks();
   document.addEventListener(

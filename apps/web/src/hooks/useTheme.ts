@@ -4,6 +4,7 @@ import { safeErrorLogAttributes } from "@t3tools/client-runtime/errors";
 import * as Schema from "effect/Schema";
 import { useSyncExternalStore } from "react";
 import {
+  getThemeDefinition,
   applyThemePalette,
   CUSTOM_THEMES_STORAGE_KEY,
   invalidateCustomThemes,
@@ -25,6 +26,7 @@ import {
   type ThemeHalves,
   type ThemePreferenceMode,
 } from "../themePalette";
+import { migrateStoredPalette, syncDockIcon } from "../palette";
 
 type Theme = ThemePreference;
 type ThemeSnapshot = {
@@ -327,6 +329,9 @@ function applyTheme(
     document.documentElement.classList.add("no-transitions");
   }
   applyThemePalette(resolveThemeHalf(theme, themeHalves, resolvedTheme), resolvedTheme);
+  // Personal build: the Dock icon follows the theme.
+  const dockTheme = getThemeDefinition(resolveThemeHalf(theme, themeHalves, resolvedTheme));
+  syncDockIcon(resolvedTheme === "dark" ? (dockTheme?.iconDark ?? dockTheme?.icon) : dockTheme?.icon);
   document.documentElement.classList.toggle("dark", resolvedTheme === "dark");
   lastAppliedTheme = snapshot;
   syncBrowserChromeTheme();
@@ -385,6 +390,8 @@ function syncDesktopTheme({
 }
 
 if (typeof document !== "undefined" && typeof window !== "undefined") {
+  // Personal build: carry an old palette pick over to the theme before the first apply.
+  migrateStoredPalette();
   let failed = false;
   const initial = readSnapshot({
     onReadFailure: () => {
