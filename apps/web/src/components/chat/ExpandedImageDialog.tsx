@@ -1,4 +1,12 @@
-import { memo, useRef, useState, type ReactNode, type KeyboardEvent } from "react";
+import {
+  memo,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type KeyboardEvent,
+  type MouseEvent,
+} from "react";
 import { flushSync } from "react-dom";
 import { useGT } from "gt-react";
 import {
@@ -7,12 +15,18 @@ import {
   ImageIcon,
   MessageSquarePlusIcon,
   PencilIcon,
+  PlayIcon,
   TextIcon,
   XIcon,
 } from "lucide-react";
+import { cn } from "~/lib/utils";
 import { Button } from "../ui/button";
 import { Dialog, DialogPopup, DialogTitle } from "../ui/dialog";
-import type { ExpandedImageItem, ExpandedImagePreview } from "./ExpandedImagePreview";
+import {
+  type ExpandedImageItem,
+  type ExpandedImagePreview,
+  expandedImageKey,
+} from "./ExpandedImagePreview";
 import { resolveExternalWebLinkHost } from "./externalLinkContextMenu";
 import { useAssetUrlRefresh, useAssetUrlState } from "../../assets/assetUrls";
 import { OpenMediaLink } from "../media/OpenMediaLink";
@@ -36,7 +50,6 @@ import { composerFloatingLayerProps } from "./composerEventScope";
 import { useAtomValue } from "@effect/atom-react";
 import { Atom } from "effect/reactivity";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
-import { expandedImageKey } from "./ExpandedImagePreview";
 import { registerThreadOverlay } from "./threadOverlayRetention";
 import { mediaReferenceFileName } from "@t3tools/client-runtime/media-reference";
 import { mediaMimeType, mediaMimeTypeFromExtension } from "@t3tools/shared/mediaPreview";
@@ -75,14 +88,50 @@ function AttachPreviewFileButton(props: {
         />
       }
       label={label}
+      side="bottom"
     >
       <MessageSquarePlusIcon className="size-3" aria-hidden="true" />
     </SharedTooltipTrigger>
   );
 }
 
+// A saved drawing replaces the draft's bytes; show them without reopening the preview.
+function withEditedImage(
+  item: ExpandedImageItem | undefined,
+  edited: EditedImage | undefined,
+): ExpandedImageItem | undefined {
+  if (!item || !edited) return item;
+  return {
+    ...item,
+    src: edited.src,
+    name: edited.file.name,
+    mimeType: edited.file.type,
+    ...(item.edit
+      ? {
+          edit: {
+            ...item.edit,
+            file: edited.file,
+            name: edited.file.name,
+            mimeType: edited.file.type,
+          },
+        }
+      : {}),
+  };
+}
+
+// Personal build: a full-window lightbox. A top bar names the media, the stage
+// centers it between large arrows, and a film strip lists the rest of the
+// gallery (the whole chat, when opened from the timeline).
+// Viewport padding (48) + top bar (40) + film strip with its gap (~96).
+
+function wrapExpandedImageIndex(index: number, imageCount: number): number {
+  return imageCount > 0 ? ((index % imageCount) + imageCount) % imageCount : 0;
+}
+const FILM_STRIP_RESERVED_HEIGHT = 200;
+const TOP_BAR_RESERVED_HEIGHT = 110;
+
 const EXPANDED_MEDIA_STATE_CLASS_NAME =
-  "flex aspect-auto h-48 min-h-0 w-[min(var(--media-width),32rem)] flex-col items-center justify-center gap-3 rounded-lg border border-border/70 bg-black p-6 text-center text-sm text-white shadow-2xl";
+  "flex aspect-auto h-48 min-h-0 w-[min(var(--media-width),32rem)] flex-col items-center justify-center gap-3 rounded-lg border border-white/10 bg-black p-6 text-center text-sm text-white shadow-2xl";
 
 function ExpandedMediaFailure({ children }: { children: ReactNode }) {
   return (
@@ -100,6 +149,21 @@ function itemMimeType(item: ExpandedImageItem): string | undefined {
     return mediaMimeTypeFromExtension(fileName.slice(fileName.lastIndexOf("."))) ?? undefined;
   }
   return mediaMimeType(item.src ?? "") ?? undefined;
+}
+
+/**
+ * The loadable URL for an item. Media listed from the chat carries an asset
+ * instead of a URL; it is signed only once something shows it.
+ */
+function useExpandedImageSrc(item: ExpandedImageItem | null) {
+  const asset = item !== null && item.src === null ? item.actionsSource?.asset : undefined;
+  const assetUrl = useAssetUrlState(asset?.environmentId ?? null, asset?.resource ?? null);
+  if (item === null) return { src: null, failed: false };
+  if (!asset) return { src: item.src, failed: item.src === null };
+  return {
+    src: assetUrl._tag === "Success" ? assetUrl.url + (item.srcFragment ?? "") : null,
+    failed: assetUrl._tag === "Failure",
+  };
 }
 
 function ExpandedVideo({ item }: { readonly item: ExpandedImageItem }) {
@@ -120,10 +184,77 @@ function ExpandedVideo({ item }: { readonly item: ExpandedImageItem }) {
       preload="metadata"
       autoPlay={item.autoPlay ?? true}
       className="block max-h-[var(--media-height)] max-w-[var(--media-width)] text-center"
-      videoClassName="aspect-auto max-h-[var(--media-height)] w-auto max-w-[var(--media-width)] rounded-lg border border-border/70 shadow-2xl"
+      videoClassName="aspect-auto max-h-[var(--media-height)] w-auto max-w-[var(--media-width)] rounded-lg shadow-2xl"
       stateClassName={EXPANDED_MEDIA_STATE_CLASS_NAME}
       onRetry={asset ? refreshAssetUrl : undefined}
     />
+  );
+}
+
+function FilmStripThumb({
+  item,
+  index,
+  active,
+  disabled,
+  onSelect,
+}: {
+  item: ExpandedImageItem;
+  index: number;
+  active: boolean;
+  disabled: boolean;
+  onSelect: (index: number) => void;
+}) {
+  const ref = useRef<HTMLButtonElement>(null);
+  // Off-screen thumbnails stay empty, so a long chat signs and loads only what the strip shows.
+  const [visible, setVisible] = useState(false);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- IntersectionObserver that loads a thumbnail once it scrolls into view
+  useEffect(() => {
+    const element = ref.current;
+    if (!element) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        setVisible(true);
+        observer.disconnect();
+      },
+      { root: element.parentElement, rootMargin: "0px 240px" },
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  const isVideo = item.type === "video";
+  const { src } = useExpandedImageSrc(visible && !isVideo ? item : null);
+  return (
+    <button
+      ref={ref}
+      type="button"
+      data-index={index}
+      aria-label={`${item.name} (${index + 1})`}
+      aria-current={active || undefined}
+      disabled={disabled}
+      onClick={() => onSelect(index)}
+      className={cn(
+        "relative size-14 shrink-0 overflow-hidden rounded-md bg-white/8 outline-none transition-[opacity,box-shadow] duration-150 focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-white/70",
+        active
+          ? "opacity-100 ring-2 ring-white"
+          : "opacity-45 hover:opacity-85 ring-1 ring-white/10",
+      )}
+    >
+      {isVideo ? (
+        <span className="flex size-full items-center justify-center text-white/80">
+          <PlayIcon className="size-5 fill-current" aria-hidden="true" />
+        </span>
+      ) : src ? (
+        <img
+          src={src}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          draggable={false}
+          className="size-full object-cover"
+        />
+      ) : null}
+    </button>
   );
 }
 
@@ -133,17 +264,18 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
   onAttachFile,
 }: ExpandedImageDialogProps) {
   const gt = useGT();
-  const [imageOffset, setImageOffset] = useState(0);
+  const imageCount = preview.images.length;
+  const [index, setIndex] = useState(() => wrapExpandedImageIndex(preview.index, imageCount));
   const [failedImageSrc, setFailedImageSrc] = useState<string | null>(null);
   const [accessibilityDetailsSrc, setAccessibilityDetailsSrc] = useState<string | null>(null);
   const zoomableImageRef = useRef<ZoomableImageHandle>(null);
-  // Drawing happens in place over the current image, so the preview around it never moves.
+  const filmStripRef = useRef<HTMLDivElement>(null);
+  // Drawing happens in place over the current image, so the lightbox around it never moves.
   const [editing, setEditing] = useState(false);
   const [editStatus, setEditStatus] = useState<ImageAnnotationStatus>({
     dirty: false,
     saving: false,
   });
-  // A saved edit replaces the draft's bytes; show them here without reopening the preview.
   const [editedImages, setEditedImages] = useState<Readonly<Record<number, EditedImage>>>({});
   const editButtonRef = useRef<HTMLButtonElement>(null);
   const [returnFocus] = useState(() => {
@@ -159,47 +291,29 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
     if (target?.isConnected) target.focus({ preventScroll: true, focusVisible });
   };
   const closeButtonRef = useRef<HTMLButtonElement>(null);
-  // Only a press that starts and ends on the empty area closes; a drag across it does not.
-  const emptyAreaPressRef = useRef(false);
-  const imageCount = preview.images.length;
-  const index =
-    imageCount > 0 ? (((preview.index + imageOffset) % imageCount) + imageCount) % imageCount : 0;
-  const previewItem = preview.images[index];
-  const editedImage = editedImages[index];
-  const item =
-    previewItem && editedImage
-      ? {
-          ...previewItem,
-          src: editedImage.src,
-          name: editedImage.file.name,
-          mimeType: editedImage.file.type,
-          ...(previewItem.edit
-            ? {
-                edit: {
-                  ...previewItem.edit,
-                  file: editedImage.file,
-                  name: editedImage.file.name,
-                  mimeType: editedImage.file.type,
-                },
-              }
-            : {}),
-        }
-      : previewItem;
+  // Only a press that starts and ends on the same empty area closes; a drag across it does not.
+  const backdropPressRef = useRef<EventTarget | null>(null);
+  const item = withEditedImage(preview.images[index], editedImages[index]) ?? null;
+  const hasGallery = imageCount > 1;
+  const image = useExpandedImageSrc(item?.type === "video" ? null : item);
   const source: MediaActionSource = item?.actionsSource ?? {
     kind: item?.type === "video" ? "video" : "image",
     name: item?.name ?? gt`Media`,
     src: item?.src ?? null,
   };
   const openFile = source.onOpenFile;
-  const actionsSource: MediaActionSource = openFile
-    ? {
-        ...source,
-        onOpenFile: () => {
-          openFile();
-          close();
-        },
-      }
-    : source;
+  const actionsSource: MediaActionSource = {
+    ...source,
+    ...(source.src === null && image.src !== null ? { src: image.src } : {}),
+    ...(openFile
+      ? {
+          onOpenFile: () => {
+            openFile();
+            close();
+          },
+        }
+      : {}),
+  };
 
   const exitEdit = () => {
     // Commit saving: false before focusing so the draw button is enabled in the DOM.
@@ -212,14 +326,29 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
   const cancelEdit = () => {
     if (!editStatus.saving) exitEdit();
   };
-
-  const navigateImage = (direction: -1 | 1) => {
+  const navigationLocked = editing && editStatus.dirty;
+  const selectIndex = (next: number) => {
     if (editing) {
       if (editStatus.dirty) return;
       exitEdit();
     }
-    setImageOffset((current) => current + direction);
+    setIndex(wrapExpandedImageIndex(next, imageCount));
   };
+  const navigateImage = (direction: -1 | 1) => selectIndex(index + direction);
+
+  // Keeps the current thumbnail centered in the strip; the first placement is instant.
+  const placedFilmStrip = useRef(false);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- scrolls the film strip DOM node to center the current thumbnail
+  useEffect(() => {
+    const strip = filmStripRef.current;
+    const thumb = strip?.querySelector<HTMLElement>(`[data-index="${index}"]`);
+    if (!strip || !thumb) return;
+    strip.scrollTo({
+      left: thumb.offsetLeft - (strip.clientWidth - thumb.offsetWidth) / 2,
+      behavior: placedFilmStrip.current ? "smooth" : "instant",
+    });
+    placedFilmStrip.current = true;
+  }, [index]);
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.defaultPrevented || isContextMenuOpen() || event.target instanceof HTMLVideoElement)
@@ -229,7 +358,7 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
       event.stopPropagation();
       return;
     }
-    if (preview.images.length <= 1) return;
+    if (!hasGallery) return;
     if (event.key === "ArrowLeft") {
       event.preventDefault();
       event.stopPropagation();
@@ -257,6 +386,10 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
     : accessibilityDetails?.format === "json"
       ? gt`Show accessibility JSON`
       : gt`Show extracted text`;
+  const closeOnBackdrop = (event: MouseEvent<HTMLElement>) => {
+    if (editing || event.target !== event.currentTarget) return;
+    if (backdropPressRef.current === event.target) close();
+  };
 
   return (
     <Dialog
@@ -283,178 +416,217 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
         mediaControlsPlacement="inside"
         showCloseButton={false}
         bottomStickOnMobile={false}
-        className="row-start-1 h-full max-h-[92vh] w-[92vw] max-w-[92vw] items-center justify-center overflow-visible [--media-width:92vw] [--media-height:min(calc((100vh-var(--native-titlebar-height,0px))*0.86),calc(100vh-var(--native-titlebar-height,0px)-160px))] sm:[--media-width:calc(92vw-96px)]"
+        className={cn(
+          "row-start-1 h-full max-h-full w-full max-w-full items-stretch overflow-hidden [--media-width:92vw] sm:[--media-width:calc(92vw-96px)]",
+          hasGallery
+            ? "[--media-height:min(calc((100vh-var(--native-titlebar-height,0px))*0.86),calc(100vh-var(--native-titlebar-height,0px)-200px))]"
+            : "[--media-height:min(calc((100vh-var(--native-titlebar-height,0px))*0.86),calc(100vh-var(--native-titlebar-height,0px)-110px))]",
+        )}
         onKeyDown={onKeyDown}
         initialFocus={closeButtonRef}
         finalFocus={() => returnFocus.target}
         onPointerDown={(event) => {
-          emptyAreaPressRef.current = event.target === event.currentTarget;
+          backdropPressRef.current = event.target;
         }}
-        // A press released on the image still clicks the popup, their common ancestor.
+        // A press released elsewhere still clicks their common ancestor, which may be a backdrop.
         onPointerUp={(event) => {
-          if (event.target !== event.currentTarget) emptyAreaPressRef.current = false;
+          if (event.target !== backdropPressRef.current) backdropPressRef.current = null;
         }}
-        onClick={(event) => {
-          if (emptyAreaPressRef.current && event.target === event.currentTarget && !editing)
-            close();
-          emptyAreaPressRef.current = false;
-        }}
+        onClick={closeOnBackdrop}
       >
         <DialogTitle className="sr-only">
           {isVideo ? gt`Expanded video preview` : gt`Expanded image preview`}
         </DialogTitle>
-        <Button
-          type="button"
-          ref={closeButtonRef}
-          size="icon"
-          variant="media-close"
-          className="absolute end-0 top-0 z-20 max-[8rem]:end-auto max-[8rem]:left-1/2 max-[8rem]:-translate-x-1/2"
-          onClick={editing ? cancelEdit : close}
-          aria-label={
-            editing
-              ? gt`Cancel drawing`
-              : isVideo
-                ? gt`Close video preview`
-                : gt`Close image preview`
-          }
-        >
-          <XIcon aria-hidden="true" />
-        </Button>
-        {preview.images.length > 1 && (
-          <Button
-            type="button"
-            size="icon"
-            variant="media-navigation"
-            className="left-0 top-auto bottom-0 translate-y-0 sm:top-1/2 sm:bottom-auto sm:-translate-y-1/2"
-            aria-label={gt`Previous media`}
-            disabled={editing && editStatus.dirty}
-            onClick={() => navigateImage(-1)}
+        <div className="flex h-10 shrink-0 items-center gap-3 text-white" onClick={closeOnBackdrop}>
+          {hasGallery ? (
+            <span className="shrink-0 text-xs tabular-nums text-white/55">
+              {index + 1} / {imageCount}
+            </span>
+          ) : null}
+          <span
+            className="min-w-0 truncate text-sm text-white/90"
+            aria-live="polite"
+            aria-atomic="true"
           >
-            <ChevronLeftIcon className="size-5" />
-          </Button>
-        )}
-        <MediaActions source={actionsSource} showTooltip={false}>
-          <div className="relative isolate z-10 flex max-h-full max-w-[var(--media-width)] flex-col items-center">
-            {item.type === "video" ? (
-              <ExpandedVideo key={index} item={item} />
-            ) : showingAccessibilityDetails ? (
-              accessibilityDetails ? (
-                <SnapShotAccessibilityData
-                  details={accessibilityDetails}
-                  className="h-[min(var(--media-height),40rem)] w-[min(var(--media-width),42rem)] transition-opacity duration-140 ease-out starting:opacity-0 rounded-lg border border-border/70 bg-background p-4 text-xs leading-5 shadow-2xl motion-reduce:transition-none"
-                />
-              ) : null
-            ) : item.src === null || failedImageSrc === item.src ? (
-              <ExpandedMediaFailure>
-                <p>
-                  {openOriginalLink
-                    ? gt`This image could not be loaded.`
-                    : gt`Image unavailable. The file may have been moved or deleted.`}
-                </p>
-                {openOriginalLink}
-              </ExpandedMediaFailure>
-            ) : (
-              <ZoomableImage
-                ref={zoomableImageRef}
-                key={`${index}:${item.src}`}
-                src={item.src}
-                name={item.name}
-                mimeType={itemMimeType(item)}
-                onError={() => setFailedImageSrc(item.src)}
-                overlay={
-                  editTarget ? (
-                    <ImageAnnotationOverlay
-                      target={editTarget}
-                      onStatusChange={setEditStatus}
-                      onSaved={(edited) => {
-                        setEditedImages((current) => ({ ...current, [index]: edited }));
-                        exitEdit();
-                      }}
-                      onExit={exitEdit}
-                    />
-                  ) : undefined
+            {item.name}
+          </span>
+          <div className="ms-auto flex shrink-0 items-center gap-2">
+            {accessibilityDetails && item.source ? (
+              <SharedTooltipTrigger
+                render={
+                  <Button
+                    aria-label={contentsLabel}
+                    aria-pressed={showingAccessibilityDetails}
+                    disabled={editing}
+                    onClick={() =>
+                      setAccessibilityDetailsSrc(showingAccessibilityDetails ? null : item.src)
+                    }
+                    size="icon-micro"
+                    variant="overlay"
+                  />
                 }
+                label={contentsLabel}
+                side="bottom"
+              >
+                {showingAccessibilityDetails ? (
+                  <ImageIcon className="size-3" aria-hidden="true" />
+                ) : (
+                  <TextIcon className="size-3" aria-hidden="true" />
+                )}
+              </SharedTooltipTrigger>
+            ) : item.source ? (
+              <SnapShotContentsButton source={item.source} side="bottom" />
+            ) : null}
+            {item.edit && !isVideo ? (
+              <SharedTooltipTrigger
+                render={
+                  <Button
+                    ref={editButtonRef}
+                    aria-label={gt`Draw on image`}
+                    aria-pressed={editing}
+                    disabled={showingAccessibilityDetails || editStatus.saving}
+                    onClick={() => (editing ? cancelEdit() : setEditing(true))}
+                    size="icon-micro"
+                    variant={editing ? "default" : "overlay"}
+                  />
+                }
+                label={gt`Draw on image`}
+                side="bottom"
+              >
+                <PencilIcon className="size-3" aria-hidden="true" />
+              </SharedTooltipTrigger>
+            ) : null}
+            {onAttachFile ? (
+              <AttachPreviewFileButton
+                source={actionsSource}
+                disabled={
+                  (actionsSource.src === null && actionsSource.asset === undefined) ||
+                  (!isVideo &&
+                    (image.failed || (image.src !== null && failedImageSrc === image.src))) ||
+                  editing
+                }
+                onAttach={onAttachFile}
               />
-            )}
-            <div className="mt-2 flex max-w-[var(--media-width)] items-center justify-center gap-1.5 text-xs text-white/80 max-sm:px-10">
-              <span className="truncate" aria-live="polite" aria-atomic="true">
-                {item.name}
-                {preview.images.length > 1 ? ` (${index + 1}/${preview.images.length})` : ""}
-              </span>
-              {accessibilityDetails && item.source ? (
-                <SharedTooltipTrigger
-                  render={
-                    <Button
-                      aria-label={contentsLabel}
-                      aria-pressed={showingAccessibilityDetails}
-                      disabled={editing}
-                      onClick={() =>
-                        setAccessibilityDetailsSrc(showingAccessibilityDetails ? null : item.src)
-                      }
-                      size="icon-micro"
-                      variant="overlay"
-                    />
-                  }
-                  label={contentsLabel}
-                >
-                  {showingAccessibilityDetails ? (
-                    <ImageIcon className="size-3" aria-hidden="true" />
-                  ) : (
-                    <TextIcon className="size-3" aria-hidden="true" />
-                  )}
-                </SharedTooltipTrigger>
-              ) : item.source ? (
-                <SnapShotContentsButton source={item.source} side="top" />
-              ) : null}
-              {item.edit && !isVideo ? (
-                <SharedTooltipTrigger
-                  render={
-                    <Button
-                      ref={editButtonRef}
-                      aria-label={gt`Draw on image`}
-                      aria-pressed={editing}
-                      disabled={showingAccessibilityDetails || editStatus.saving}
-                      onClick={() => (editing ? cancelEdit() : setEditing(true))}
-                      size="icon-micro"
-                      variant={editing ? "default" : "overlay"}
-                    />
-                  }
-                  label={gt`Draw on image`}
-                >
-                  <PencilIcon className="size-3" aria-hidden="true" />
-                </SharedTooltipTrigger>
-              ) : null}
-              {onAttachFile ? (
-                <AttachPreviewFileButton
-                  source={actionsSource}
-                  disabled={
-                    (item.src === null && actionsSource.asset === undefined) ||
-                    (!isVideo && failedImageSrc === item.src) ||
-                    editing
-                  }
-                  onAttach={onAttachFile}
-                />
-              ) : null}
-              {item.onCopySnapshot && (
-                <div className="-my-1.5">
-                  <SnapShotCopyButton onCopy={item.onCopySnapshot} />
+            ) : null}
+            {item.onCopySnapshot ? <SnapShotCopyButton onCopy={item.onCopySnapshot} /> : null}
+            <Button
+              type="button"
+              ref={closeButtonRef}
+              size="icon-sm"
+              variant="media-close"
+              onClick={editing ? cancelEdit : close}
+              aria-label={
+                editing
+                  ? gt`Cancel drawing`
+                  : isVideo
+                    ? gt`Close video preview`
+                    : gt`Close image preview`
+              }
+            >
+              <XIcon />
+            </Button>
+          </div>
+        </div>
+        <div
+          className="relative my-3 flex min-h-0 flex-1 items-center justify-center"
+          onClick={closeOnBackdrop}
+        >
+          {hasGallery && (
+            <Button
+              type="button"
+              size="icon-lg"
+              variant="media-navigation"
+              className="left-0"
+              aria-label={gt`Previous media`}
+              disabled={navigationLocked}
+              onClick={() => navigateImage(-1)}
+            >
+              <ChevronLeftIcon className="size-7" />
+            </Button>
+          )}
+          <MediaActions source={actionsSource} showTooltip={false}>
+            <div className="relative isolate z-10 max-w-[var(--media-width)]">
+              {item.type === "video" ? (
+                <ExpandedVideo key={index} item={item} />
+              ) : showingAccessibilityDetails ? (
+                accessibilityDetails ? (
+                  <SnapShotAccessibilityData
+                    details={accessibilityDetails}
+                    className="h-[min(var(--media-height),40rem)] w-[min(var(--media-width),42rem)] transition-opacity duration-140 ease-out starting:opacity-0 rounded-lg border border-border/70 bg-background p-4 text-xs leading-5 shadow-2xl motion-reduce:transition-none"
+                  />
+                ) : null
+              ) : image.failed || (image.src !== null && failedImageSrc === image.src) ? (
+                <ExpandedMediaFailure>
+                  <p>
+                    {openOriginalLink
+                      ? gt`This image could not be loaded.`
+                      : gt`Image unavailable. The file may have been moved or deleted.`}
+                  </p>
+                  {openOriginalLink}
+                </ExpandedMediaFailure>
+              ) : image.src === null ? (
+                <div role="status" className={EXPANDED_MEDIA_STATE_CLASS_NAME}>
+                  {gt`Loading image…`}
                 </div>
+              ) : (
+                <ZoomableImage
+                  ref={zoomableImageRef}
+                  key={`${index}:${image.src}`}
+                  src={image.src}
+                  name={item.name}
+                  mimeType={itemMimeType(item)}
+                  reservedHeight={hasGallery ? FILM_STRIP_RESERVED_HEIGHT : TOP_BAR_RESERVED_HEIGHT}
+                  onError={() => setFailedImageSrc(image.src)}
+                  overlay={
+                    editTarget ? (
+                      <ImageAnnotationOverlay
+                        target={editTarget}
+                        onStatusChange={setEditStatus}
+                        onSaved={(edited) => {
+                          setEditedImages((current) => ({ ...current, [index]: edited }));
+                          exitEdit();
+                        }}
+                        onExit={exitEdit}
+                      />
+                    ) : undefined
+                  }
+                />
               )}
             </div>
-          </div>
-        </MediaActions>
-        {preview.images.length > 1 && (
-          <Button
-            type="button"
-            size="icon"
-            variant="media-navigation"
-            className="right-0 top-auto bottom-0 translate-y-0 sm:top-1/2 sm:bottom-auto sm:-translate-y-1/2"
-            aria-label={gt`Next media`}
-            disabled={editing && editStatus.dirty}
-            onClick={() => navigateImage(1)}
+          </MediaActions>
+          {hasGallery && (
+            <Button
+              type="button"
+              size="icon-lg"
+              variant="media-navigation"
+              className="right-0"
+              aria-label={gt`Next media`}
+              disabled={navigationLocked}
+              onClick={() => navigateImage(1)}
+            >
+              <ChevronRightIcon className="size-7" />
+            </Button>
+          )}
+        </div>
+        {hasGallery && (
+          <div
+            ref={filmStripRef}
+            role="group"
+            aria-label={gt`Media in this chat`}
+            className="relative mx-auto flex max-w-full shrink-0 gap-2 overflow-x-auto overscroll-contain p-1.5 [scrollbar-width:none]"
           >
-            <ChevronRightIcon className="size-5" />
-          </Button>
+            {preview.images.map((thumb, thumbIndex) => (
+              <FilmStripThumb
+                // oxlint-disable-next-line react/no-array-index-key -- the gallery is fixed while open
+                key={thumbIndex}
+                item={withEditedImage(thumb, editedImages[thumbIndex]) ?? thumb}
+                index={thumbIndex}
+                active={thumbIndex === index}
+                disabled={navigationLocked && thumbIndex !== index}
+                onSelect={selectIndex}
+              />
+            ))}
+          </div>
         )}
       </DialogPopup>
     </Dialog>

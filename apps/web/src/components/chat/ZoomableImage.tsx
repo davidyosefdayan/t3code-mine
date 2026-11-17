@@ -57,6 +57,7 @@ export function ZoomableImage({
   mimeType,
   onError,
   overlay,
+  reservedHeight = 160,
   ref,
 }: {
   src: string;
@@ -65,6 +66,8 @@ export function ZoomableImage({
   onError: () => void;
   /** Covers the image at its fitted size; zoom and pan are off while it is shown. */
   overlay?: ReactNode;
+  /** Personal build: room kept free for the lightbox's top bar and film strip. */
+  reservedHeight?: number;
   ref?: Ref<ZoomableImageHandle>;
 }) {
   const gt = useGT();
@@ -90,7 +93,7 @@ export function ZoomableImage({
   const [dragging, setDragging] = useState(false);
   // In short windows, move the image down to make room for the toolbar without shrinking it as much.
   const toolbarSpace = overlay && viewerSize.width < 768 ? 128 : 0;
-  const availableHeight = viewerSize.height - 160 - toolbarSpace;
+  const availableHeight = viewerSize.height - reservedHeight - toolbarSpace;
   const toolbarOffset = Math.min(toolbarSpace, Math.max(0, 100 - availableHeight));
   const fittedHeight = Math.min(viewerSize.height * 0.86, availableHeight + toolbarOffset);
   const maxHeight = Math.max(1, fittedHeight);
