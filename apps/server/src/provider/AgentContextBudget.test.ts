@@ -156,10 +156,12 @@ it.effect(
       const alwaysLoad = mcp.tools
         .filter(({ tool }) => tool._meta?.["anthropic/alwaysLoad"] !== undefined)
         .map(({ tool }) => [tool.name, tool._meta]);
-      expect(alwaysLoad).toEqual([
-        ["t3_background_wait", { "anthropic/alwaysLoad": true }],
-        ["request_secret", { "anthropic/alwaysLoad": true }],
-        ["send_to_user", { "anthropic/alwaysLoad": true }],
+      // Personal build: the fork's t3_needs_you loads up front too.
+      expect(alwaysLoad.map(([name]) => name).toSorted()).toEqual([
+        "request_secret",
+        "send_to_user",
+        "t3_background_wait",
+        "t3_needs_you",
       ]);
     }).pipe(Effect.provide(layerAdvertisedTools)),
 );

@@ -495,6 +495,8 @@ describe("sidebar settled pagination", () => {
         [
           activeProject.environmentId,
           {
+            // Personal build: the fork's filters menu reads project capabilities.
+            environment: { capabilities: {} },
             scratchWorkspaceRoot: null,
             shellThreadFamilies: false,
           } as unknown as EnvironmentServerConfig,

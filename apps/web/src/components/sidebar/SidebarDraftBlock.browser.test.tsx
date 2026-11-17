@@ -30,6 +30,8 @@ function DraftBlock(props: {
       layout={DEFAULT_SIDEBAR_ROW_LAYOUT}
       onNavigateToDraft={vi.fn()}
       onDraftContextMenu={vi.fn()}
+      expanded
+      onToggle={vi.fn()}
     />
   );
 }
