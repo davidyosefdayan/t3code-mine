@@ -29,6 +29,7 @@ import {
 import { PullRequestPrivateMark } from "./PullRequestDetailLayout";
 import { PullRequestLabelChip, PullRequestReviewDecisionGlyph } from "./pullRequestPresentation";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { activeSurfaceClassName, restSurfaceClassName } from "../sidebar/ThreadRowParts";
 
 const LABEL_SLOTS = [
   { overflow: "@xl/pr-row-meta:hidden" },
@@ -114,7 +115,8 @@ function PullRequestRowImpl({
       data-pull-request-key={statsKey}
       className={cn(
         "flex items-center rounded-md [content-visibility:auto] [contain-intrinsic-block-size:56.5px]",
-        selected ? "bg-accent" : "hover:bg-accent/60",
+        // Personal build: the thread list's row surfaces, translucent over photo themes.
+        selected ? activeSurfaceClassName : restSurfaceClassName,
       )}
     >
       <button
