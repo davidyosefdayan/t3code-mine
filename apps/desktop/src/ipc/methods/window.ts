@@ -617,6 +617,17 @@ export const pasteAsText = DesktopIpc.makeIpcMethod({
   }),
 });
 
+// Personal build: the app's zoom indicator steps and resets zoom like the View menu.
+export const zoomWindow = DesktopIpc.makeIpcMethod({
+  channel: IpcChannels.ZOOM_WINDOW_CHANNEL,
+  payload: Schema.Literals(["in", "out", "reset"]),
+  result: Schema.Void,
+  handler: Effect.fn("desktop.ipc.window.zoomWindow")(function* (direction) {
+    const desktopWindow = yield* DesktopWindow.DesktopWindow;
+    yield* desktopWindow.zoomMain(direction);
+  }),
+});
+
 export const revealWindow = DesktopIpc.makeIpcMethod({
   channel: IpcChannels.REVEAL_WINDOW_CHANNEL,
   payload: Schema.Undefined,
