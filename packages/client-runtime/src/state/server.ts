@@ -25,12 +25,14 @@ import {
   type UsageSummaryInput,
   type WorkflowRunsAboutInput,
   type WorkflowRunsSnapshot,
+  UsageBreakdown,
   WS_METHODS,
 } from "@t3tools/contracts";
 import {
   KEYBINDINGS_DEFAULTS_DIGEST,
   mergeWithDefaultKeybindings,
 } from "@t3tools/shared/keybindings";
+import { persistQuery } from "./queryPersistence.ts";
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
@@ -1803,6 +1805,15 @@ export function createServerEnvironmentAtoms<R, E>(
           ),
         );
       }),
+    }),
+    // Personal build: where a weekly limit went, for Usage → Limits. Saved, so
+    // the page opens on the last answer while a slow transcript scan reruns.
+    usageBreakdown: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:server:usage-breakdown",
+      tag: WS_METHODS.serverGetUsageBreakdown,
+      persistence: persistQuery(UsageBreakdown),
+      staleTimeMs: 60_000,
+      refreshTrigger: ({ environmentId }) => usageScanSettingsAtom(environmentId),
     }),
     resourceTelemetry: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
       label: "environment-data:server:resource-telemetry",

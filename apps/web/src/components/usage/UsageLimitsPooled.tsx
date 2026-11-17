@@ -655,7 +655,7 @@ function PoolWindowCard({
   const m = useMessages();
   const nextRefill = pool.resets.find((reset) => reset.at > now && reset.restoresPercent > 0);
   return (
-    <div className="grid items-center gap-x-6 gap-y-3 rounded-lg border border-border/60 p-4 md:grid-cols-[11rem_minmax(0,1fr)]">
+    <div className="grid items-center gap-x-6 gap-y-3 rounded-xl border border-border/60 bg-card/40 px-3 py-3.5 shadow-xs/5 sm:px-4 md:grid-cols-[11rem_minmax(0,1fr)]">
       <div className="flex flex-col gap-1">
         {label !== null ? (
           <span className="text-sm font-medium text-foreground">{label ?? pool.label}</span>
@@ -752,14 +752,17 @@ function ExternalUsageInfo({ link }: { readonly link: ExternalUsageLink }) {
   );
 }
 
-function PoolSection({
+/** Every window of one provider's pool as cards, under its name. */
+export function PoolSection({
   pool,
   now,
-  links,
+  links = [],
+  showHeading = true,
 }: {
   readonly pool: LimitPool;
   readonly now: number;
-  readonly links: readonly ExternalUsageLink[];
+  readonly links?: readonly ExternalUsageLink[];
+  readonly showHeading?: boolean;
 }) {
   const color = barColor(pool.driver);
   const label = providerClients.get(pool.driver)?.label ?? String(pool.driver);
@@ -767,21 +770,23 @@ function PoolSection({
   const m = useMessages();
   return (
     <section className="flex flex-col gap-3">
-      <div className="flex items-center gap-1">
-        <h2 className="flex items-center gap-2 text-sm font-medium text-foreground">
-          <ProviderInstanceIcon
-            driverKind={pool.driver}
-            displayName={label}
-            indicatorBackground="var(--background)"
-            className="size-5"
-            iconClassName="size-4 text-foreground/80"
-          />
-          {label}
-        </h2>
-        {links.map((link) => (
-          <ExternalUsageInfo key={`${link.driver}:${link.url}`} link={link} />
-        ))}
-      </div>
+      {showHeading ? (
+        <div className="flex items-center gap-1">
+          <h2 className="flex items-center gap-2 text-sm font-medium text-foreground">
+            <ProviderInstanceIcon
+              driverKind={pool.driver}
+              displayName={label}
+              indicatorBackground="var(--background)"
+              className="size-5"
+              iconClassName="size-4 text-foreground/80"
+            />
+            {label}
+          </h2>
+          {links.map((link) => (
+            <ExternalUsageInfo key={`${link.driver}:${link.url}`} link={link} />
+          ))}
+        </div>
+      ) : null}
       {windows.map((window) => {
         const details =
           pool.driver === "cursor" ? cursorUsageWindowDetails(window.id, pool, m) : undefined;
@@ -800,6 +805,7 @@ function PoolSection({
   );
 }
 
+/** Every provider's pool with its segment popover, then what no bar can show. */
 export function UsageLimitsPooled({
   presentations,
   now,
@@ -807,18 +813,11 @@ export function UsageLimitsPooled({
   readonly presentations: Parameters<typeof collectLimitAccounts>[0];
   readonly now: number;
 }) {
-  const showUsed = useClientSettings((settings) => settings.usageLimitsShowUsed);
-  const gt = useGT();
   const m = useMessages();
-  const [segmentPopover] = useState(() => PopoverCreateHandle<SegmentPayload>());
-  const segmentPopoverActions = useRef<PopoverPrimitive.Root.Actions | null>(null);
   const pools = collectLimitPools(collectLimitAccounts(presentations), now);
   const quotaSources = collectHttpQuotaSources(presentations);
   const notices = collectLimitNotices(presentations, m);
   const externalLinks = collectExternalUsageLinks(presentations, m);
-  const unplacedLinks = externalLinks.filter(
-    (link) => !pools.some((pool) => pool.driver === link.driver),
-  );
   return (
     <div className="flex flex-col gap-8">
       {pools.length === 0 &&
@@ -829,7 +828,7 @@ export function UsageLimitsPooled({
           <T>No provider on the selected environments reports subscription limits.</T>
         </p>
       ) : null}
-      <SegmentPopoverContext value={segmentPopover}>
+      <SegmentPopoverScope pools={pools} now={now}>
         {pools.map((pool) => (
           <Fragment key={pool.driver}>
             <PoolSection
@@ -839,7 +838,30 @@ export function UsageLimitsPooled({
             />
           </Fragment>
         ))}
-      </SegmentPopoverContext>
+      </SegmentPopoverScope>
+      <UsageLimitsExtras presentations={presentations} now={now} pools={pools} />
+    </div>
+  );
+}
+
+/**
+ * Personal build: the pools render in `UsageLimitsDashboard`, so the one
+ * segment popover the page shares wraps them there instead of here.
+ */
+export function SegmentPopoverScope({
+  pools,
+  now,
+  children,
+}: {
+  readonly pools: readonly LimitPool[];
+  readonly now: number;
+  readonly children: ReactNode;
+}) {
+  const [segmentPopover] = useState(() => PopoverCreateHandle<SegmentPayload>());
+  const segmentPopoverActions = useRef<PopoverPrimitive.Root.Actions | null>(null);
+  return (
+    <>
+      <SegmentPopoverContext value={segmentPopover}>{children}</SegmentPopoverContext>
       <Popover handle={segmentPopover} actionsRef={segmentPopoverActions}>
         {({ payload }) =>
           payload ? (
@@ -853,6 +875,35 @@ export function UsageLimitsPooled({
           ) : null
         }
       </Popover>
+    </>
+  );
+}
+
+/**
+ * Personal build: what the Limits view cannot draw as a bar, under it: links
+ * to provider-owned usage pages and sources that failed to read. The pools themselves render in `UsageLimitsDashboard`.
+ * Links of providers in `pools` sit behind their heading's info button instead.
+ */
+export function UsageLimitsExtras({
+  presentations,
+  now,
+  pools = [],
+}: {
+  readonly presentations: Parameters<typeof collectLimitAccounts>[0];
+  readonly now: number;
+  readonly pools?: readonly LimitPool[];
+}) {
+  const showUsed = useClientSettings((settings) => settings.usageLimitsShowUsed);
+  const gt = useGT();
+  const m = useMessages();
+  const quotaSources = collectHttpQuotaSources(presentations);
+  const notices = collectLimitNotices(presentations, m);
+  const unplacedLinks = collectExternalUsageLinks(presentations, m).filter(
+    (link) => !pools.some((pool) => pool.driver === link.driver),
+  );
+  if (notices.length === 0 && unplacedLinks.length === 0 && quotaSources.length === 0) return null;
+  return (
+    <div className="flex flex-col gap-4">
       {quotaSources.map((source) => (
         <section key={source.key} className="space-y-3 rounded-xl border p-4">
           <h2 className="text-sm font-medium">{source.label}</h2>
@@ -884,14 +935,14 @@ export function UsageLimitsPooled({
       {unplacedLinks.map((link) => (
         <section
           key={`${link.driver}:${link.url}`}
-          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/60 bg-card/40 px-3 py-3.5 shadow-xs/5 sm:px-4"
         >
           <div className="flex min-w-0 flex-1 items-center gap-3">
             {link.url === CHATGPT_USAGE_URL ? (
               <OpenAI className="size-5 shrink-0" aria-hidden="true" />
             ) : null}
             <div className="min-w-0 space-y-1">
-              <h2 className="text-sm font-medium">{link.label}</h2>
+              <h2 className="text-sm font-medium text-foreground">{link.label}</h2>
               <p className="text-xs break-words text-muted-foreground">
                 {link.accounts.join(", ")}
               </p>
