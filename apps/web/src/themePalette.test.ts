@@ -51,6 +51,24 @@ function contrastRatio(first: string, second: string): number {
 }
 
 describe("theme files", () => {
+  // Personal build: rail colors and icons, and the fork's reserved theme ids.
+  it("reads rail colors and icons from theme files and reserves the built-in Mine theme ids", () => {
+    const file = { version: THEME_FILE_VERSION, appearance: "dark", name: "Night" };
+    const theme = parseThemeFile({ ...file, colors: { rail: "#101c5c", railControl: "#2a3570" } });
+    expect(theme.colors.rail).toBeDefined();
+    expect(theme.colors.railControl).toBeDefined();
+    expect(JSON.parse(serializeThemeFile(theme)).colors.rail).toBeDefined();
+    const icon = "data:image/png;base64,iVBORw0KGgo=";
+    expect(parseThemeFile({ ...file, icon, colors: { canvas: "#101820" } }).icon).toBe(icon);
+    expect(
+      parseThemeFile({ ...file, icon: "https://example.com/x.png", colors: { canvas: "#101820" } })
+        .icon,
+    ).toBeUndefined();
+    expect(() => parseThemeFile({ ...file, id: "paper", colors: { canvas: "#101820" } })).toThrow(
+      /reserved/,
+    );
+  });
+
   it("derives readable, distinctive vivid palettes from exact seeds", () => {
     const seeds: ReadonlyArray<["light" | "dark", string, string]> = [
       ["light", "#f4f9f2", "#1d8a4e"],
