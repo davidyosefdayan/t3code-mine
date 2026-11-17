@@ -6,6 +6,7 @@ import {
   readAloudHighlightRoot,
 } from "../../speech/readAloudHighlight";
 import { shouldPreserveAssistantLineBreaks } from "@t3tools/shared/assistantInsights";
+import { AGENT_BUBBLE_CLASS_NAME } from "./ChatStyleRows";
 import { MessageId, type TurnItemId } from "@t3tools/contracts";
 import { canForkProjectedAssistantItem } from "@t3tools/client-runtime/state/thread-workflows";
 import {
@@ -49,10 +50,23 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
     !row.message.streaming && !row.suppressEmptyResponse && text.trim().length === 0
       ? gt`(empty response)`
       : text;
+  // Personal build: in the chat layout the answer (and what the agent tells you
+  // along the way) is a gray bubble; notes written along the way sit quietly in
+  // the turn's work, and the bubble's time and copy button are always shown.
+  const chatBubble = row.chat === "answer" || row.chat === "to-user";
 
   return (
     <>
-      <div className="relative min-w-0 px-1 py-0.5">
+      <div
+        className={cn(
+          "relative min-w-0",
+          chatBubble
+            ? AGENT_BUBBLE_CLASS_NAME
+            : row.chatStep
+              ? "px-1 py-0.5 opacity-75"
+              : "px-1 py-0.5",
+        )}
+      >
         <MessageAuthorHeading>T3 Code</MessageAuthorHeading>
         <div
           data-thread-find-text="true"
@@ -117,7 +131,7 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
             <AssistantStatusBadge status="interrupted" />
           </div>
         ) : null}
-        {row.showAssistantMeta ? (
+        {row.showAssistantMeta && !chatBubble ? (
           <AssistantMessageMeta
             className="mt-1.5"
             projectedItem={row.projectedItem}
@@ -127,6 +141,17 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
           />
         ) : null}
       </div>
+      {chatBubble ? (
+        // Every bubble gets its copy button, speaker, and time, even mid-turn.
+        <AssistantMessageMeta
+          className="mt-1 px-1"
+          projectedItem={row.projectedItem}
+          message={row.message}
+          showCopyButton
+          copyStreaming={row.assistantCopyStreaming}
+          alwaysVisible
+        />
+      ) : null}
     </>
   );
 }
@@ -287,20 +312,23 @@ function AssistantMessageMeta({
       {projectedItem && projectedItem.item.status !== "completed" ? (
         <AssistantStatusBadge status={projectedItem.item.status} />
       ) : null}
-      <AssistantCopyButton
-        message={message}
-        showCopyButton={showCopyButton}
-        streaming={copyStreaming}
-      />
-      {projectedItem?.item.type === "assistant_message" ? (
-        <AssistantForkButton projectedItem={projectedItem} />
-      ) : null}
-      {!message.streaming && projectedItem ? (
-        <AssistantReplyButton message={message} itemId={projectedItem.sourceItemId} />
-      ) : null}
-      {!copyStreaming && message.text?.trim() && (
-        <ReadAloudButton id={`${ctx.routeThreadKey}:${message.id}`} text={message.text} />
-      )}
+      {/* Personal build: fork and reply join copy and read aloud as one evenly spaced group. */}
+      <div className="flex items-center gap-0.5">
+        <AssistantCopyButton
+          message={message}
+          showCopyButton={showCopyButton}
+          streaming={copyStreaming}
+        />
+        {projectedItem?.item.type === "assistant_message" ? (
+          <AssistantForkButton projectedItem={projectedItem} />
+        ) : null}
+        {!message.streaming && projectedItem ? (
+          <AssistantReplyButton message={message} itemId={projectedItem.sourceItemId} />
+        ) : null}
+        {!copyStreaming && message.text?.trim() && (
+          <ReadAloudButton id={`${ctx.routeThreadKey}:${message.id}`} text={message.text} />
+        )}
+      </div>
       {!message.streaming && (
         <SharedTooltipTrigger
           render={<p className="text-muted-foreground text-xs tabular-nums" />}

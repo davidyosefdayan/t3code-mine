@@ -22,6 +22,11 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import type { ToolCallDiffTarget } from "../../diffPanelStore";
 import { AudioPreviewUnmountContext } from "../files/AudioPreview";
 import { ThreadFindTimelineContext } from "./ThreadFindProvider";
+import {
+  BackgroundWorktreeSetupChip,
+  CompactingLabel,
+  WorkingTimer,
+} from "./TimelineWorkGroupRows";
 import { MarkdownFindContext } from "./markdownFindContext";
 import { ChatCanvasTimelineContext } from "./ChatCanvasContext";
 import { WorkLogBlock, WorkLogRow } from "./WorkLog";
@@ -114,10 +119,13 @@ import {
   timelineTurnFoldRunIdsByEntryId,
   timelineRowHistoryEndOrdinal,
   liveAnswerPreview,
+  deriveMessagesTimelineRows,
   type MessagesTimelineRow,
   type TimelineLatestRun,
 } from "./MessagesTimeline.logic";
 import { type ThreadFindMatch } from "./threadFind";
+import { deriveChatTimelineRows } from "./chatTimelineRows";
+import { CHAT_RAIL_CLASS_NAME, ChatTypingTimelineRow, ChatWorkLineContent } from "./ChatStyleRows";
 import { useThreadFindNavigation } from "./useThreadFindNavigation";
 import { TooltipProvider, TooltipScrollDismissArea } from "../ui/tooltip";
 import { WorktreeSetupCard } from "./WorktreeSetupCard";
@@ -302,6 +310,8 @@ interface MessagesTimelineProps {
   footer?: ReactNode;
   /** A transient line in the timeline's existing end padding. */
   footerStatus?: ReactNode;
+  /** Personal build: the chat-style layout (see chatTimelineRows.ts). */
+  chatStyle?: boolean;
 
   listRef: React.RefObject<LegendListRef | null>;
   timelineEntries: ReadonlyArray<TimelineEntry>;
@@ -435,6 +445,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   worktreeSetup = null,
   footer = null,
   footerStatus = null,
+  chatStyle = false,
   onCancelWorktreeSetup,
   retryableWorkspacePreparationRunIds = EMPTY_RUN_IDS,
   onRetryWorkspacePreparation,
@@ -773,27 +784,33 @@ const ConversationTimeline = memo(function ConversationTimeline({
   const pendingApprovalRequestIds = new Set(
     pendingApprovals.filter(isVisiblePendingApproval).map((approval) => approval.requestId),
   );
-  const rawRows = useIncrementalTimelineRows(`${listIdentityKey}\0${workspaceRoot ?? ""}`, {
-    timelineEntries,
-    pendingApprovalRequestIds,
-    latestRun,
-    runningRunId,
-    expandedRunIds: visibleExpandedRunIds,
-    subagentRequests,
-    expandedAttemptIds: visibleExpandedAttemptIds,
-    expandedWorkGroupIds: paintedExpandedWorkGroupIds,
-    isWorking,
-    runlessWorkActive,
-    activeTurnStartedAt,
-    turnDiffSummaries,
-    supportsConversationRollback,
-    threadStartCheckpointAvailable,
-    historyGaps: historyControls?.gaps?.length ? historyControls.gaps : undefined,
-    availableRevertTurnCounts,
-    worktreeSetup,
-    toolCallVisibility,
-    revealedMessageId,
-  });
+  const rawRows = useIncrementalTimelineRows(
+    // Personal build: the chat-style layout derives its own rows (chatTimelineRows.ts).
+    `${listIdentityKey}\0${workspaceRoot ?? ""}\0${chatStyle ? "chat" : "classic"}`,
+    {
+      timelineEntries,
+      pendingApprovalRequestIds,
+      latestRun,
+      runningRunId,
+      expandedRunIds: visibleExpandedRunIds,
+      expandedAttemptIds: visibleExpandedAttemptIds,
+      expandedWorkGroupIds: paintedExpandedWorkGroupIds,
+      isWorking,
+      runlessWorkActive,
+      activeTurnStartedAt,
+      turnDiffSummaries,
+      supportsConversationRollback,
+      threadStartCheckpointAvailable,
+      historyGaps: historyControls?.gaps?.length ? historyControls.gaps : undefined,
+      availableRevertTurnCounts,
+      worktreeSetup,
+      toolCallVisibility,
+      revealedMessageId,
+      subagentRequests,
+      // Personal build: the chat layout names relative paths in its live line.
+    },
+    chatStyle ? deriveChatTimelineRows : deriveMessagesTimelineRows,
+  );
   const rows = useStableRows(rawRows, listIdentityKey);
   // A long turn can page its user message out; that thread opens at the end like any other.
   const anchorLastUserMessage =
@@ -1506,6 +1523,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     respondingRequestIds,
     canOperateThread,
     onRespondToApproval,
+    chatStyle,
     citationRequest: readyCitationRequest,
     onReplyToResponse,
     listRef,
@@ -1726,7 +1744,6 @@ const ConversationTimeline = memo(function ConversationTimeline({
       registerTimeline?.(null);
     };
   });
-
   useThreadFindPositionReader({
     threadKey: listIdentityKey,
     navigate: navigateTimeline,
@@ -2171,7 +2188,10 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
               ? "pb-1"
               : (row.kind === "message" &&
                     row.message.role === "assistant" &&
-                    !row.showAssistantMeta) ||
+                    !row.showAssistantMeta &&
+                    // Personal build: a chat bubble always ends in its meta row and full spacing.
+                    row.chat !== "answer" &&
+                    row.chat !== "to-user") ||
                   row.kind === "worktree-setup" ||
                   row.kind === "context-compaction" ||
                   row.kind === "event" ||
@@ -2187,6 +2207,12 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
           row.kind === "assistant-meta"
           ? "group/assistant"
           : null,
+        // Personal build: chat-style rows (chatTimelineRows.ts).
+        row.kind === "chat-work" ? "pb-1" : null,
+        row.kind === "chat-typing" ? "pb-4" : null,
+        // A bubble keeps clear of an opened work line's rail above it.
+        row.kind === "message" && (row.chat === "answer" || row.chat === "to-user") ? "pt-2" : null,
+        row.chatStep && CHAT_RAIL_CLASS_NAME,
       )}
       data-timeline-row-id={row.id}
       data-timeline-row-kind={row.kind}
@@ -2206,7 +2232,17 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
                 : "standalone"
           }
         >
-          {row.kind === "work" ? (
+          {row.kind === "work" && row.chat === "event" ? (
+            // Personal build: something that happened, centered in the chat.
+            <div className="mx-auto w-fit max-w-[80%]">
+              <WorkGroupSection
+                anchorKey={row.id}
+                groupedEntries={row.groupedEntries}
+                isExpandedToolGroup={false}
+              />
+            </div>
+          ) : null}
+          {row.kind === "work" && row.chat !== "event" ? (
             <WorkGroupSection
               anchorKey={row.id}
               groupedEntries={row.groupedEntries}
@@ -2236,9 +2272,60 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
       {row.kind === "working" ? <WorkingTimelineRow row={row} /> : null}
       {row.kind === "worktree-setup" ? <WorktreeSetupTimelineRow row={row} /> : null}
       {row.kind === "event" ? <V2EventTimelineRow row={row} /> : null}
+      {row.kind === "chat-work" ? <ChatWorkTimelineRow row={row} /> : null}
+      {row.kind === "chat-typing" ? <ChatTypingRow row={row} /> : null}
     </div>
   );
 });
+
+// Personal build: a working turn's "Working for" line in the chat-style layout; it folds
+// the live steps under it.
+function ChatWorkTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "chat-work" }> }) {
+  const ctx = use(TimelineRowCtx);
+  const { isCompacting, awaitingUser, isPreparingWorktree, backgroundWorktreeSetup } =
+    use(TimelineRowActivityCtx);
+  // Compacting writes no answer, so it reads as a centered event, not the agent's work.
+  if ((row.compacting || isCompacting) && !isPreparingWorktree) {
+    return (
+      <div className="flex justify-center py-0.5 text-muted-foreground text-xs">
+        <CompactingLabel createdAt={null} />
+      </div>
+    );
+  }
+  const label = isPreparingWorktree
+    ? "Setting up worktree…"
+    : awaitingUser
+      ? "Waiting for you"
+      : row.label;
+  return (
+    <ChatWorkLineContent
+      label={label}
+      expanded={row.expanded}
+      canExpand
+      timer={
+        !awaitingUser && !isPreparingWorktree && row.createdAt ? (
+          <WorkingTimer createdAt={row.createdAt} />
+        ) : null
+      }
+      trailing={
+        backgroundWorktreeSetup ? (
+          <BackgroundWorktreeSetupChip snapshot={backgroundWorktreeSetup} />
+        ) : null
+      }
+      onToggle={() => ctx.onToggleWorkGroup(row.id, row.id)}
+    />
+  );
+}
+
+// Personal build: an agent that is compacting or waiting on you is not typing.
+function ChatTypingRow({ row }: { row: Extract<TimelineRow, { kind: "chat-typing" }> }) {
+  const { isCompacting, awaitingUser, isPreparingWorktree } = use(TimelineRowActivityCtx);
+  return (
+    <ChatTypingTimelineRow
+      hidden={row.compacting || isCompacting || awaitingUser || isPreparingWorktree}
+    />
+  );
+}
 
 function WorktreeSetupTimelineRow({
   row,
@@ -2403,6 +2490,22 @@ function TurnFoldTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "turn-
   const { loading, error, toggle } = useDeferredWorkLoading(row, () =>
     ctx.onToggleTurnFold(row.runId),
   );
+
+  // Personal build: the chat layout's quiet "Worked for" line (ChatStyleRows.tsx).
+  if (ctx.chatStyle) {
+    return (
+      <>
+        <ChatWorkLineContent
+          label={error ? `${row.label} · ${error}` : row.label}
+          expanded={row.expanded}
+          canExpand
+          busy={loading}
+          onToggle={toggle}
+        />
+        {loading ? <WorkHistorySkeleton /> : null}
+      </>
+    );
+  }
 
   return (
     <div className="group/timeline-row border-b border-border/60 pb-2 pe-0.5 pt-1">

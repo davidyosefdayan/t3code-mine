@@ -1,0 +1,272 @@
+// Personal build: the chat-style conversation as a small pass over upstream's rows,
+// so its folds and the "Tool calls in chat" setting apply. send_to_user calls become
+// messages, a turn's last text is its answer bubble, and a working turn shows upstream's
+// live steps on a rail under a "Working for" line, above a typing bubble.
+import { workEntryMessageToUserText } from "./messageToUser";
+import { MessageId, RunId } from "@t3tools/contracts";
+import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
+import { msg } from "gt-react";
+import { m, type MessageResolver } from "../../i18n/messages";
+
+import { type TimelineEntry, type WorkLogEntry } from "../../session-logic";
+import {
+  deriveMessagesTimelineRows,
+  deriveTerminalAssistantMessageIds,
+  deriveUnsettledRunId,
+  groupOwnUserMessage,
+  MESSAGE_TO_USER_ID_PREFIX,
+  timelineTurnFoldRunIdsByEntryId,
+  type MessagesTimelineRow,
+  type MessagesTimelineRowsInput,
+} from "./MessagesTimeline.logic";
+
+type Row = MessagesTimelineRow;
+
+type ChatTimelineRowsInput = MessagesTimelineRowsInput;
+
+export const CHAT_TYPING_ROW_ID = "chat-typing-row";
+
+function isChatEventEntry(entry: WorkLogEntry): boolean {
+  return entry.itemType === "notification" || entry.itemType === "system_notice";
+}
+
+/** A single notice or notification, which reads as its own event row, never a step. */
+function isChatEventRow(row: Row): boolean {
+  if (row.kind !== "work" || row.groupedEntries.length !== 1) return false;
+  const [entry] = row.groupedEntries;
+  return entry !== undefined && isChatEventEntry(entry);
+}
+
+/** How long a working stretch ran before you sent a message mid-turn. */
+function stretchDuration(startIso: string | null, endIso: string, resolve: MessageResolver) {
+  const ms = Date.parse(endIso) - Date.parse(startIso ?? "");
+  if (!Number.isFinite(ms)) return null;
+  const seconds = Math.max(0, Math.floor(ms / 1000));
+  return seconds < 60 ? resolve(msg`${{ seconds }}s`) : formatDuration(seconds * 1000, resolve);
+}
+
+const messagesToUser = new WeakMap<TimelineEntry, TimelineEntry>();
+
+/** The agent's send_to_user calls, as the agent speaking. */
+function withMessagesToUser(entries: ReadonlyArray<TimelineEntry>): ReadonlyArray<TimelineEntry> {
+  return entries.map((entry) => {
+    if (entry.kind !== "work" && entry.kind !== "sent-message") return entry;
+    const cached = messagesToUser.get(entry);
+    if (cached) return cached;
+    // Upstream turns a finished send_to_user call into a sent-message entry.
+    const text = entry.kind === "work" ? workEntryMessageToUserText(entry.entry) : entry.text;
+    if (text === null) return entry;
+    const callId = entry.kind === "work" ? (entry.entry.toolCallId ?? entry.id) : entry.id;
+    const message: TimelineEntry = {
+      id: entry.id,
+      kind: "message",
+      createdAt: entry.createdAt,
+      ...(entry.attempt === undefined ? {} : { attempt: entry.attempt }),
+      message: {
+        id: MessageId.make(`${MESSAGE_TO_USER_ID_PREFIX}${callId}`),
+        role: "assistant",
+        text,
+        runId: (entry.kind === "work" ? entry.entry.runId : entry.runId) ?? null,
+        streaming: false,
+        createdAt: entry.createdAt,
+        updatedAt: entry.createdAt,
+      },
+    };
+    messagesToUser.set(entry, message);
+    return message;
+  });
+}
+
+/** A turn's last text is its answer, unless its own run is still working. */
+function chatAnswers(input: ChatTimelineRowsInput, entries: ReadonlyArray<TimelineEntry>) {
+  const unsettledRunId = deriveUnsettledRunId(input.latestRun ?? null, input.runningRunId ?? null);
+  const runlessActive = input.isWorking && input.runlessWorkActive === true;
+  const terminalIds = deriveTerminalAssistantMessageIds(entries);
+  const isAnswer = (message: { id: MessageId; runId: RunId | null }) =>
+    terminalIds.has(message.id) &&
+    (message.runId === null
+      ? !runlessActive
+      : !input.isWorking || message.runId !== unsettledRunId);
+  return { terminalIds, isAnswer };
+}
+
+function isMessageToUser(row: Extract<Row, { kind: "message" }>): boolean {
+  return row.message.id.startsWith(MESSAGE_TO_USER_ID_PREFIX);
+}
+
+/** Errors, events, questions and waiting approvals stay in view when the live steps fold. */
+function staysBesideLiveSteps(row: Extract<Row, { kind: "work" }>, input: ChatTimelineRowsInput) {
+  return row.groupedEntries.some((entry) => {
+    const item = entry.projectedItem?.item;
+    return (
+      isChatEventEntry(entry) ||
+      entry.tone === "error" ||
+      entry.sourceActivityKind === "runtime.error" ||
+      entry.itemType === "error" ||
+      entry.itemType === "thread_created" ||
+      entry.questionAnswer !== undefined ||
+      (item?.type === "approval_request" &&
+        input.pendingApprovalRequestIds?.has(item.requestId) === true)
+    );
+  });
+}
+
+function asBubble(row: Extract<Row, { kind: "message" }>, chat: "answer" | "to-user"): Row {
+  return {
+    ...row,
+    chat,
+    showAssistantMeta: true,
+    showAssistantCopyButton: true,
+    assistantCopyStreaming: row.message.streaming,
+  };
+}
+
+/** Rows a "Worked for" fold shows when opened, so they sit on its rail. */
+function openedFoldRowIds(rows: ReadonlyArray<Row>, input: ChatTimelineRowsInput) {
+  const openRunIds = new Set(
+    rows.flatMap((row) => (row.kind === "turn-fold" && row.expanded ? [row.runId] : [])),
+  );
+  if (openRunIds.size === 0) return null;
+  const foldByEntryId = timelineTurnFoldRunIdsByEntryId(input);
+  const ids = new Set<string>();
+  for (const row of rows) {
+    const entryId = row.id
+      .replace(/^work-toggle:/u, "")
+      .replace(/^work-group:(.*):details$/u, "$1");
+    const runId = foldByEntryId.get(entryId);
+    if (runId !== undefined && openRunIds.has(runId)) ids.add(row.id);
+  }
+  return ids;
+}
+
+/**
+ * Upstream's rows with the chat's look. While a turn works, upstream's "Working for"
+ * row becomes a line you can fold, open at first; its live steps sit on a rail under
+ * it. Once the answer lands, upstream folds the turn into "Worked for" as usual.
+ */
+export function deriveChatTimelineRows(
+  rawInput: ChatTimelineRowsInput,
+  resolve: MessageResolver = m,
+): Row[] {
+  const input = { ...rawInput, timelineEntries: withMessagesToUser(rawInput.timelineEntries) };
+  const upstreamRows = deriveMessagesTimelineRows(input, resolve);
+  const zen = input.toolCallVisibility === "zen";
+  const { terminalIds, isAnswer } = chatAnswers(input, input.timelineEntries);
+  const onRail = openedFoldRowIds(upstreamRows, input);
+  const liveStart = input.isWorking ? upstreamRows.findIndex((row) => row.kind === "working") : -1;
+  // Each turn's live steps start open; the set records a fold you closed.
+  const workRowId = `chat-work:${deriveUnsettledRunId(input.latestRun ?? null, input.runningRunId ?? null) ?? "runless"}`;
+  const isOpen = (id: string) => !(input.expandedWorkGroupIds?.has(id) ?? false);
+  let stepsOpen = isOpen(workRowId);
+  // A message you send mid-turn ends one working stretch; the agent's reply to it starts the next.
+  let stretchIndex = -1;
+
+  const rows: Row[] = [];
+  let compacting = false;
+  // The turn's "Working for" or "Worked for" line; notices after it move above it.
+  let turnHeaderIndex = -1;
+  for (const [index, row] of upstreamRows.entries()) {
+    // The bubble carries its own meta row.
+    if (row.kind === "assistant-meta") continue;
+    if (row.kind === "message" && row.message.role === "user") turnHeaderIndex = -1;
+    if (row.kind === "turn-fold") turnHeaderIndex = rows.length;
+    const inLiveTurn = liveStart >= 0 && index >= liveStart;
+    if (inLiveTurn && row.kind === "working") {
+      stretchIndex = rows.length;
+      turnHeaderIndex = rows.length;
+      rows.push({
+        kind: "chat-work",
+        id: workRowId,
+        createdAt: row.createdAt,
+        label: resolve(msg("Working for")),
+        expanded: stepsOpen,
+        compacting: row.compacting === true,
+      });
+      continue;
+    }
+    if (inLiveTurn && row.kind === "context-compaction" && row.active) compacting = true;
+    if (row.kind === "message" && row.message.role === "assistant") {
+      if (isMessageToUser(row)) {
+        rows.push(asBubble(row, "to-user"));
+      } else if (zen || (inLiveTurn ? isAnswer(row.message) : terminalIds.has(row.message.id))) {
+        rows.push(asBubble(row, "answer"));
+      } else if (inLiveTurn) {
+        if (stepsOpen) rows.push({ ...row, chatStep: true });
+      } else {
+        rows.push(onRail?.has(row.id) ? { ...row, chatStep: true } : row);
+      }
+      continue;
+    }
+    if (inLiveTurn && stretchIndex >= 0 && row.kind === "message" && row.message.role === "user") {
+      const stretch = rows[stretchIndex];
+      if (stretch?.kind === "chat-work") {
+        rows[stretchIndex] = {
+          ...stretch,
+          label: resolve(msg("Worked for")),
+          duration: stretchDuration(stretch.createdAt, row.message.createdAt, resolve),
+        };
+      }
+      rows.push(row);
+      const id = `${workRowId}:${row.message.id}`;
+      stepsOpen = isOpen(id);
+      stretchIndex = rows.length;
+      turnHeaderIndex = rows.length;
+      rows.push({
+        kind: "chat-work",
+        id,
+        createdAt: row.message.createdAt,
+        label: resolve(msg("Working for")),
+        expanded: stepsOpen,
+        compacting: false,
+      });
+      continue;
+    }
+    // Everything else in a working turn is a step on the unbroken rail; folded, only
+    // what needs your eyes stays in view. Notices are their own rows, as upstream shows them.
+    if (
+      inLiveTurn &&
+      !(row.kind === "message" && row.message.role === "user") &&
+      !isChatEventRow(row)
+    ) {
+      if (row.kind !== "context-compaction") {
+        if (stepsOpen) {
+          rows.push({ ...row, chatStep: true });
+          continue;
+        }
+        const staysInView =
+          row.kind === "work"
+            ? !row.isExpandedToolGroup && staysBesideLiveSteps(row, input)
+            : row.kind !== "thinking" &&
+              row.kind !== "work-live" &&
+              row.kind !== "work-toggle" &&
+              row.kind !== "attempt-fold";
+        if (!staysInView) continue;
+      }
+    }
+    if (row.kind === "work" && row.groupedEntries.length === 1) {
+      const [entry] = row.groupedEntries;
+      if (entry && isChatEventEntry(entry)) {
+        // Upstream keeps notices out of the work; under the work line they would read as steps.
+        if (turnHeaderIndex >= 0) {
+          rows.splice(turnHeaderIndex, 0, { ...row, chat: "event" });
+          if (stretchIndex >= turnHeaderIndex) stretchIndex += 1;
+          turnHeaderIndex += 1;
+        } else {
+          rows.push({ ...row, chat: "event" });
+        }
+        continue;
+      }
+    }
+    rows.push(onRail?.has(row.id) ? { ...row, chatStep: true } : row);
+  }
+
+  if (input.isWorking && input.latestRun?.turnEnded !== true) {
+    rows.push({
+      kind: "chat-typing",
+      id: CHAT_TYPING_ROW_ID,
+      createdAt: input.activeTurnStartedAt ?? null,
+      compacting,
+    });
+  }
+  return rows.map((row, index) => groupOwnUserMessage(row, rows[index - 1], rows[index + 1]));
+}

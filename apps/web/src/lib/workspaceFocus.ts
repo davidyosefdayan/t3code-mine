@@ -326,6 +326,9 @@ export function createWorkspaceFocusController(doc: Document) {
         (isWorkspaceElementVisible(lost) && !lost.matches(":disabled"))
       )
         return;
+      // Personal build: a brief lock inside a usable area (a queued edit saving) refocuses
+      // when it lifts; focusing the bare area meanwhile drew its F6 outline.
+      if (lost.closest("[inert]") && area && isWorkspaceElementVisible(area)) return;
       const remounted = Array.from(doc.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).find(
         (element) =>
           inSameChat(element) &&

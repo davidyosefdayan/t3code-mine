@@ -4,13 +4,14 @@ import type { MessageResolver } from "../../i18n/messages";
 import {
   computeStableMessagesTimelineRows,
   handoffRunsSignature,
-  type MessagesTimelineRowsInput,
   sameRowsInput,
   deriveMessagesTimelineRowsWithState,
   type StableMessagesTimelineRowsState,
+  type MessagesTimelineRowsInput,
   type MessagesTimelineRow,
 } from "./MessagesTimeline.logic";
 import { type HandoffTimelineRun } from "./V2LifecycleRow";
+import { type ChatTimelineRowsInput } from "./chatTimelineRows";
 
 const EMPTY_TIMELINE_RUNS: ReadonlyArray<HandoffTimelineRun> = [];
 
@@ -58,8 +59,10 @@ function createRowsProjector() {
   return (
     identity: string,
     locale: string,
-    input: MessagesTimelineRowsInput,
+    input: ChatTimelineRowsInput,
     resolve: MessageResolver,
+    // Personal build: the chat-style layout's row builder (see useIncrementalTimelineRows).
+    derive: (input: ChatTimelineRowsInput, resolve: MessageResolver) => MessagesTimelineRow[],
   ) => {
     if (current?.identity !== identity) {
       if (current && current.projection.input.timelineEntries.length > 0) {
@@ -70,7 +73,7 @@ function createRowsProjector() {
     const previous =
       current?.identity === identity && current.locale === locale ? current.projection : null;
     if (previous && sameRowsInput(previous.input, input)) return previous.rows;
-    const projection = deriveMessagesTimelineRowsWithState(input, previous, resolve);
+    const projection = deriveMessagesTimelineRowsWithState(input, previous, derive, resolve);
     current = { identity, locale, projection };
     return projection.rows;
   };
@@ -82,13 +85,16 @@ function createRowsProjector() {
  */
 export function useIncrementalTimelineRows(
   identity: string,
-  input: MessagesTimelineRowsInput,
+  input: ChatTimelineRowsInput,
+  // Personal build: the chat-style layout passes its own row builder; it is
+  // part of the identity, so a projection never mixes the two.
+  derive: (input: ChatTimelineRowsInput, resolve: MessageResolver) => MessagesTimelineRow[],
 ): MessagesTimelineRow[] {
   // Keyed on the locale: without a GTProvider, useMessages() returns a new function every render.
   const locale = useLocale();
   const resolve = useMessages();
   const [project] = useState(createRowsProjector);
-  return project(identity, locale, { ...input, locale }, resolve);
+  return project(identity, locale, { ...input, locale }, resolve, derive);
 }
 
 function createStableRowsProjector() {
