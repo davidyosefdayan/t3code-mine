@@ -114,6 +114,9 @@ import { isTerminalFocused } from "~/lib/terminalFocus";
 import { PanelLayoutControls, RightPanelMaximizeControl } from "../chat/PanelLayoutControls";
 import { Button } from "../ui/button";
 import { SidebarInset, useMobileSidebarSheetMounted } from "../ui/sidebar";
+import { PullRequestPageFrame } from "./PullRequestPageFrame";
+import { PullRequestsSidebarList } from "./PullRequestsSidebarList";
+import { usePageSidebarSlot } from "../page/pageSidebarSlot";
 import { useLiveRefresh } from "~/hooks/useLiveRefresh";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { useActiveCopyReferenceReader } from "~/hooks/useActiveCopyReferenceTarget";
@@ -1683,14 +1686,19 @@ export function PullRequestsPage() {
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [keybindings]);
 
+  // Personal build: with the Pull requests sidebar on screen, the list draws there and the open
+  // pull request fills a page.
+  const sidebarSlot = usePageSidebarSlot();
+  const Column = sidebarSlot ? PullRequestsSidebarList : PullRequestsColumn;
+  const Frame = sidebarSlot ? PullRequestPageFrame : RightPanelTabs;
   return (
     <SidebarInset className="h-dvh min-h-0 overflow-hidden overscroll-y-none">
       <div className="relative flex min-h-0 flex-1">
-        {pullRequestsSupported && rightPanelPresent ? openPanelControls : null}
-        <PullRequestsColumn {...columnProps} />
+        {!sidebarSlot && pullRequestsSupported && rightPanelPresent ? openPanelControls : null}
+        <Column {...columnProps} />
 
         {rightPanelPresent && renderedPullRequestSurface && panelEnvironmentId !== null ? (
-          <RightPanelTabs
+          <Frame
             ref={rightPanelTabsRef}
             mode="inline"
             open={rightPanelState.isOpen}
@@ -1816,7 +1824,7 @@ export function PullRequestsPage() {
                 if (phase === "done") refreshListAndStats(undefined, panelEnvironmentId);
               }}
             />
-          </RightPanelTabs>
+          </Frame>
         ) : null}
       </div>
     </SidebarInset>

@@ -135,6 +135,7 @@ import { openOnHostLabel } from "./pullRequestLinkContextMenu";
 import { PullRequestMarkdownContext } from "./PullRequestMarkdown";
 import { pullRequestMarkdownExtensions } from "./pullRequestMarkdown.logic";
 import { PullRequestComposer } from "./PullRequestComposer";
+import { usePageHiddenCrumbs } from "./pullRequestPageLayout";
 import { PullRequestSummaryTab } from "./PullRequestSummaryTab";
 import { PullRequestTimelineTab } from "./PullRequestTimelineTab";
 import {
@@ -635,6 +636,7 @@ export function PullRequestDetailPanel({
     Partial<Record<PullRequestDetailTab, boolean>>
   >(() => condensedByScopeKey.get(tabScopeKey) ?? {});
   const condensed = condensedByTab[tab] ?? false;
+  const hiddenCrumbs = usePageHiddenCrumbs(condensed);
   const scrollerByTab = useRef<Partial<Record<PullRequestDetailTab, HTMLElement | null>>>({});
   // Fresh ref callbacks would detach and reattach every scroller on each render.
   const [scrollerRefs] = useState(() => ({
@@ -1815,6 +1817,7 @@ export function PullRequestDetailPanel({
           "@container/pr-header grid min-w-0 shrink-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2",
           detail && "border-b border-border/60",
           !detail && !onClose && "hidden",
+          hiddenCrumbs,
         )}
       >
         <PullRequestDetailCrumbs

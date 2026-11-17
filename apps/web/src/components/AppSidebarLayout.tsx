@@ -48,8 +48,7 @@ import ThreadSidebar from "./Sidebar";
 import { SettingsSidebarNav } from "./settings/SettingsSidebarNav";
 import { AppRail } from "./sidebar/AppRail";
 import { AppTopBar } from "./sidebar/AppTopBar";
-import { PullRequestsSidebarNav } from "./pullRequest/PullRequestsSidebarNav";
-import { IssuesSidebarNav } from "./issue/IssuesSidebarNav";
+import { PageSidebarSlot } from "./page/pageSidebarSlot";
 import { UsageSidebarNav } from "./usage/UsageSidebarNav";
 import { SkillsSidebarNav } from "./skills/SkillsSidebarNav";
 import { PageSidebarHeader } from "./sidebar/PageSidebarChrome";
@@ -435,84 +434,50 @@ function ProjectProjectionRetention() {
   return null;
 }
 
-// Personal build: pages that show the thread list (see resolvePageSidebar).
-function isThreadListPage(pathname: string): boolean {
-  return !(
-    pathname === "/settings" ||
-    pathname.startsWith("/settings/") ||
-    pathname.startsWith("/usage") ||
-    pathname.startsWith("/pull-requests") ||
-    pathname.startsWith("/issues") ||
-    pathname.startsWith("/skills")
-  );
+// Personal build: each page of the app shows its own sidebar next to the rail.
+// New pages default to the thread list until they are given a sidebar here.
+const PAGE_SIDEBARS: ReadonlyArray<{
+  readonly prefix: string;
+  readonly label: (gt: ReturnType<typeof useGT>) => string;
+  readonly nav: (pathname: string) => ReactNode;
+}> = [
+  {
+    prefix: "/settings",
+    label: (gt) => gt`Settings`,
+    nav: (pathname) => <SettingsSidebarNav pathname={pathname} />,
+  },
+  { prefix: "/usage", label: (gt) => gt`Usage`, nav: () => <UsageSidebarNav /> },
+  { prefix: "/skills", label: (gt) => gt`Skills`, nav: () => <SkillsSidebarNav /> },
+  { prefix: "/pull-requests", label: (gt) => gt`Pull requests`, nav: () => <PageSidebarSlot /> },
+  { prefix: "/issues", label: (gt) => gt`Issues`, nav: () => <PageSidebarSlot /> },
+];
+
+function pageSidebarFor(pathname: string) {
+  return PAGE_SIDEBARS.find((page) => pathname.startsWith(page.prefix));
 }
 
-// Personal build: each page of the app shows its own sidebar next to the rail,
-// or none. A page without one renders like a collapsed sidebar. New pages
-// default to the thread list until they are given a sidebar of their own here.
+function isThreadListPage(pathname: string): boolean {
+  return pageSidebarFor(pathname) === undefined;
+}
+
 function resolvePageSidebar(
   pathname: string,
   routeReveal: SidebarRouteReveal,
   gt: ReturnType<typeof useGT>,
-): { label: string; content: ReactNode } | null {
-  if (pathname === "/settings" || pathname.startsWith("/settings/")) {
-    return {
-      label: gt`Settings`,
-      content: (
-        <>
-          <PageSidebarHeader isElectron={isElectron} title={gt`Settings`} />
-          <SettingsSidebarNav pathname={pathname} />
-        </>
-      ),
-    };
+): { label: string; content: ReactNode } {
+  const page = pageSidebarFor(pathname);
+  if (!page) {
+    return { label: gt`Threads`, content: <ThreadSidebar routeReveal={routeReveal} /> };
   }
-  if (pathname.startsWith("/usage")) {
-    return {
-      label: gt`Usage`,
-      content: (
-        <>
-          <PageSidebarHeader isElectron={isElectron} title={gt`Usage`} />
-          <UsageSidebarNav />
-        </>
-      ),
-    };
-  }
-  if (pathname.startsWith("/skills")) {
-    return {
-      label: gt`Skills`,
-      content: (
-        <>
-          <PageSidebarHeader isElectron={isElectron} title={gt`Skills`} />
-          <SkillsSidebarNav />
-        </>
-      ),
-    };
-  }
-  if (pathname.startsWith("/pull-requests")) {
-    return {
-      label: gt`Pull requests`,
-      content: (
-        <>
-          <PageSidebarHeader isElectron={isElectron} title={gt`Pull requests`} />
-          <PullRequestsSidebarNav />
-        </>
-      ),
-    };
-  }
-  if (pathname.startsWith("/issues")) {
-    return {
-      label: gt`Issues`,
-      content: (
-        <>
-          <PageSidebarHeader isElectron={isElectron} title={gt`Issues`} />
-          <IssuesSidebarNav />
-        </>
-      ),
-    };
-  }
+  const label = page.label(gt);
   return {
-    label: gt`Threads`,
-    content: <ThreadSidebar routeReveal={routeReveal} />,
+    label,
+    content: (
+      <>
+        <PageSidebarHeader isElectron={isElectron} title={label} />
+        {page.nav(pathname)}
+      </>
+    ),
   };
 }
 

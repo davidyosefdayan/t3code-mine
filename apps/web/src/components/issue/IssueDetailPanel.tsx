@@ -85,6 +85,8 @@ import {
 } from "../pullRequest/pullRequestPresentation";
 import { IssueCommentComposer } from "./IssueCommentComposer";
 import { IssueDetailGhost } from "./IssueDetailGhost";
+import { IssueDetailTitleRow, IssuePageGhost } from "./IssuePage";
+import { PAGE_READING_COLUMN, PAGE_SCROLLER, useInPage } from "../page/Page";
 import { IssueThreadLinks } from "./IssueThreadLinks";
 import { WorkflowRunsAbout } from "../workflows/WorkflowRunsAbout";
 import { ReactionBar } from "../pullRequest/PullRequestReactions";
@@ -466,6 +468,7 @@ export function IssueDetailPanel({
   const gt = useGT();
   const messages = useMessages();
   const locale = useFormattingLocale();
+  const inPage = useInPage();
   const detailAtom = issueEnvironment.detail({ environmentId, input: reference });
   const detailQuery = useEnvironmentQuery(detailAtom);
   const registry = useContext(RegistryContext);
@@ -535,7 +538,7 @@ export function IssueDetailPanel({
         />
       );
     }
-    return <IssueDetailGhost seed={listEntry} />;
+    return inPage ? <IssuePageGhost seed={listEntry} /> : <IssueDetailGhost seed={listEntry} />;
   }
 
   const timeline: ReadonlyArray<TimelineItem> = [
@@ -711,11 +714,12 @@ export function IssueDetailPanel({
           "min-h-0 flex-1 overflow-y-auto",
           // Room for the floating composer, so the last comment can scroll clear of it.
           detail.capabilities.comment && "pb-32",
+          inPage && [PAGE_SCROLLER, PAGE_READING_COLUMN],
         )}
         data-pull-request-summary-scroll
       >
         <div className="px-4 pb-1">
-          <PullRequestDetailTitleRow className="h-7 gap-1 text-sm sm:text-xs">
+          <IssueDetailTitleRow className="h-7 gap-1 text-sm sm:text-xs">
             <span className="min-w-0 truncate font-medium text-muted-foreground">
               {detail.scope}
             </span>
@@ -757,7 +761,7 @@ export function IssueDetailPanel({
             >
               <RefreshIcon size="sm" refreshing={detailQuery.isPending} />
             </Button>
-          </PullRequestDetailTitleRow>
+          </IssueDetailTitleRow>
 
           {detailQuery.error !== null && !detailQuery.isPending ? (
             <div className="mt-2">

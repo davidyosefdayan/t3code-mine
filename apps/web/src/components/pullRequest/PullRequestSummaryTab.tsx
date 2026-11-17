@@ -116,6 +116,7 @@ import { sectionCollapseAnchorScrollTop } from "./pullRequestSummaryScroll.logic
 
 import { changeRequestTermKind } from "./changeRequestTerm";
 import { WorkflowRunsAbout } from "../workflows/WorkflowRunsAbout";
+import { usePageStaticHeading } from "./pullRequestPageLayout";
 
 function reviewerKey(login: string): string {
   return login.toLowerCase();
@@ -449,6 +450,7 @@ export function PullRequestSection({
   children: ReactNode;
 }) {
   // A reveal opens at once: the opening animation would move what was just scrolled to.
+  const staticHeading = usePageStaticHeading();
   const [open, setOpen] = useState<boolean | "revealed">(() =>
     openKey === undefined ? defaultOpen : (openSections.get(openKey) ?? defaultOpen),
   );
@@ -489,7 +491,10 @@ export function PullRequestSection({
     >
       <div
         ref={headingRef}
-        className="sticky top-0 z-10 flex w-full items-center bg-background pr-4"
+        className={cn(
+          "sticky top-0 z-10 flex w-full items-center bg-background pr-4",
+          staticHeading,
+        )}
       >
         <CollapsibleTrigger className="flex min-w-0 flex-1 items-center gap-1.5 px-4 py-3 text-left text-xs font-medium text-muted-foreground hover:text-foreground">
           <span>{title}</span>

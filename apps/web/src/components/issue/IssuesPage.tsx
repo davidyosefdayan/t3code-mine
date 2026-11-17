@@ -38,7 +38,7 @@ import {
   UsersIcon,
 } from "lucide-react";
 import { Atom } from "effect/reactivity";
-import { msg, T, useGT, useMessages, Var, plural, part } from "gt-react";
+import { msg, T, useGT, useMessages, Var } from "gt-react";
 import {
   Fragment,
   useEffect,
@@ -74,13 +74,10 @@ import {
 import { type MessageResolver, type Unresolved } from "~/i18n/messages";
 import { resolveFilterOptions } from "../pullRequest/pullRequestListOptions";
 import { IssueFiltersMenu } from "./IssueListFilterPickers";
-import { IssuesSidebarList } from "./IssuesSidebarList";
+import { IssueListColumn, IssuesSidebarList, IssueTrackerGroup } from "./IssuesSidebarList";
+import { usePageSidebarSlot } from "../page/pageSidebarSlot";
+import { IssuePageFrame, useOpenPullRequestPage } from "./IssuePage";
 import { keepOnlySelectedSurface } from "../page/singleOpenSurface";
-import { readPullRequestListPreferences } from "../pullRequest/pullRequestListPreferences";
-import { useIssuesSidebarSlot } from "./issuesSidebarSlot";
-import { ListFilterButton, ListSortMenu, type ListFilterChip } from "../page/ListSearchBar";
-import { SidebarHeaderIconButton } from "../sidebar/SidebarThreadHeader";
-import { createPortal } from "react-dom";
 import { issueFilterProjects, issueListTargets, issueProjectKeys } from "./issuesSearch.logic";
 import { ISSUE_SAVED_VIEWS } from "./issueSavedViews";
 import { SavedViewsMenu } from "~/components/SavedViewsMenu";
@@ -229,7 +226,8 @@ export function IssuesPage() {
   const projects = useProjects();
   const issuesSupported = useIssuesSupported();
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
-  const sidebarSlot = useIssuesSidebarSlot();
+  const sidebarSlot = usePageSidebarSlot();
+  const openPullRequestPage = useOpenPullRequestPage();
 
   const capableEnvironments = environments.filter(
     (environment) => environment.serverConfig?.environment.capabilities.issues === true,
@@ -649,7 +647,7 @@ export function IssuesPage() {
       </EmptyHeader>
     </Empty>
   ) : (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col">
       {list.error ? (
         <div className="flex items-center justify-between gap-3 rounded-lg border border-warning/30 bg-warning-surface px-3 py-2 text-xs">
           <span>
@@ -666,24 +664,13 @@ export function IssuesPage() {
         const presentation = issueTrackerPresentation(group.tracker.tracker);
         const showScope = new Set(group.rows.map((row) => row.scope.toLowerCase())).size > 1;
         return (
-          <section key={issueTrackerKey(group.tracker)} className="flex flex-col gap-1">
-            <h2 className="flex min-w-0 items-center gap-1.5 whitespace-nowrap px-3 text-xs font-medium text-muted-foreground">
-              <presentation.Icon aria-hidden className="size-3.5 shrink-0" />
-              <span className="shrink-0">{presentation.providerName}</span>
-              <span className="min-w-0 truncate font-normal">
-                {presentation.providerName.toLowerCase() !== group.tracker.host
-                  ? `· ${group.tracker.host} `
-                  : null}
-                ·{" "}
-                {gt`${plural(
-                  { count: group.tracker.projectCount },
-                  {
-                    one: part`${{ count: group.tracker.projectCount }} project`,
-                    other: part`${{ count: group.tracker.projectCount }} projects`,
-                  },
-                )}`}
-              </span>
-            </h2>
+          <IssueTrackerGroup
+            key={issueTrackerKey(group.tracker)}
+            trackerKey={issueTrackerKey(group.tracker)}
+            tracker={group.tracker}
+            presentation={presentation}
+            count={group.rows.length}
+          >
             {!group.tracker.configured ? (
               <p className="px-3 text-sm text-muted-foreground">
                 {group.tracker.detail === null
@@ -752,229 +739,47 @@ export function IssuesPage() {
                 </Fragment>
               );
             })}
-          </section>
+          </IssueTrackerGroup>
         );
       })}
     </div>
   );
 
-  const detailFor = (
-    surface: NonNullable<typeof renderedSurface>,
-    environmentId: EnvironmentId,
-    ref: NonNullable<typeof rightPanelRef>,
-  ) => (
-    <PullRequestMarkdownPanelContext value={ref}>
-      {surface.kind === "issue" ? (
-      <IssueDetailPanel
-        key={`${environmentId}:${surface.id}`}
-        environmentId={environmentId}
-        listEntry={panelListEntry}
-        reference={issuePanelReference({
-          projectId: surface.projectId as ProjectId,
-          tracker: surface.tracker as IssueTrackerKind,
-          host: surface.host,
-          scope: surface.scope,
-          key: surface.key,
-        })}
-        url={surface.url}
-        onSelectPullRequest={(reference) => {
-          // Personal build: with one item open at a time, a linked pull request
-          // opens on Pull requests, so Back returns to this issue.
-          if (sidebarSlot !== null) {
-            void navigate({
-              to: "/pull-requests",
-              search: {
-                ...readPullRequestListPreferences(),
-                repository: reference.repository,
-                number: reference.number,
-                selectedProjectId: reference.projectId,
-                selectedEnvironmentId: environmentId,
-                selectedHost: reference.host,
-              },
-            });
-            return;
-          }
-          useRightPanelStore.getState().openPullRequest(ref, {
-            projectId: reference.projectId,
-            repository: reference.repository,
-            number: reference.number,
-            ...(reference.host === undefined ? {} : { host: reference.host }),
-            environmentId: environmentId,
-          });
-        }}
-        onSelectIssue={({ host, ...reference }) =>
-          selectEntry({
-            ...reference,
-            ...(host === undefined ? {} : { host }),
-            environmentId: environmentId,
-          })
-        }
-      />
-    ) : (
-      <PullRequestDetailPanel
-        key={surface.id}
-        getShortcutContext={getShortcutContext}
-        shortcutsEnabled={panelSurface?.id === surface.id}
-        environmentId={environmentId}
-        reference={{
-          projectId: (surface as PullRequestSurface).projectId as ProjectId,
-          repository: (surface as PullRequestSurface).repository,
-          number: (surface as PullRequestSurface).number,
-          ...((surface as PullRequestSurface).host
-            ? { host: (surface as PullRequestSurface).host }
-            : {}),
-        }}
-      />
-      )}
-    </PullRequestMarkdownPanelContext>
-  );
-
-  // Personal build: with the Issues sidebar on screen, the list draws there and the
-  // open issue fills the page, as on Pull requests.
-  const stateLabel = resolveFilterOptions(STATE_TABS, resolve).find(
-    (tab) => tab.value === search.status,
-  )?.label;
-  const involvementLabel = resolveFilterOptions(INVOLVEMENT_TABS, resolve).find(
-    (tab) => tab.value === search.who,
-  )?.label;
-  const hostLabel = hostOptions.find((option) => option.value === (search.host ?? ""))?.label;
-  const filterChips: ListFilterChip[] = [
-    ...(search.status !== "open" && stateLabel
-      ? [{ key: "state", label: stateLabel, onRemove: () => updateSearch({ status: "open" }) }]
-      : []),
-    ...(search.who !== "all" && involvementLabel
-      ? [{ key: "who", label: involvementLabel, onRemove: () => updateSearch({ who: "all" }) }]
-      : []),
-    ...(search.host && hostLabel
-      ? [{ key: "host", label: hostLabel, onRemove: () => updateSearch({ host: undefined }) }]
-      : []),
-    ...(search.assignee
-      ? [
-          {
-            key: "assignee",
-            label: search.assignee,
-            onRemove: () => updateSearch({ assignee: undefined }),
-          },
-        ]
-      : []),
-    ...(search.label ?? []).map((label) => ({
-      key: `label:${label}`,
-      label,
-      onRemove: () =>
-        updateSearch({ label: (search.label ?? []).filter((entry) => entry !== label) }),
-    })),
-    ...(hiddenProjects.size > 0
-      ? [
-          {
-            key: "projects",
-            label: gt(
-              "{count, plural, one {{count} project hidden} other {{count} projects hidden}}",
-              {
-                count: hiddenProjects.size,
-              },
-            ),
-            onRemove: () => updateSearch({ hideProjects: [] }),
-          },
-        ]
-      : []),
-  ];
-  const sidebarActions = (
-    <>
-      {/* "All" plus one tracker is nothing to choose between. */}
-      {hostOptions.length > 2 ? (
-        <FilterMenu
-          compact
-          label={gt("Filter by tracker")}
-          value={search.host ?? ""}
-          options={hostOptions}
-          onChange={(host) => updateSearch({ host: host || undefined })}
-        />
-      ) : null}
-      <ListSortMenu
-        value={search.order ?? "updated"}
-        defaultValue="updated"
-        options={resolveFilterOptions(SORT_OPTIONS, resolve)}
-        onChange={(order) => updateSearch({ order: order === "created" ? "created" : undefined })}
-      />
-      <IssueFiltersMenu
-        renderTrigger={(count) => <ListFilterButton active={count > 0} />}
-        state={search.status}
-        stateOptions={resolveFilterOptions(STATE_TABS, resolve)}
-        onState={(status) => updateSearch({ status })}
-        involvement={search.who}
-        involvementOptions={resolveFilterOptions(INVOLVEMENT_TABS, resolve)}
-        onInvolvement={(who) => updateSearch({ who })}
-        scopes={filterScopes}
-        labels={search.label ?? []}
-        onLabels={(label) => updateSearch({ label })}
-        assignee={search.assignee}
-        onAssignee={(assignee) => updateSearch({ assignee })}
-        projects={filterProjects}
-        hiddenProjects={hiddenProjects}
-        onHiddenProjects={(hideProjects) => updateSearch({ hideProjects })}
-      />
-      <SidebarHeaderIconButton
-        label={gt("Refresh issues")}
-        onClick={list.refresh}
-        disabled={list.isPending}
-      >
-        <RefreshIcon size="sm" refreshing={list.isPending} />
-      </SidebarHeaderIconButton>
-    </>
-  );
-  const showingIssue = sidebarSlot !== null && panelSurface !== null && rightPanelState.isOpen;
-  const sidebarPage =
-    sidebarSlot === null ? null : (
-      <>
-        {createPortal(
-          <IssuesSidebarList
-            searchBar={{
-              value: search.q ?? "",
-              busy:
-                (search.q ?? "") !== debouncedQuery ||
-                (debouncedQuery.length > 0 && list.isPending),
-              onChange: (q) => updateSearch({ q: q || undefined }),
-              onSubmit: (q) => updateSearch({ q: q || undefined }),
-            }}
-            filterChips={filterChips}
-            onClearFilters={() =>
-              updateSearch({
-                status: "open",
-                who: "all",
-                host: undefined,
-                assignee: undefined,
-                label: [],
-                hideProjects: [],
-              })
-            }
-            actions={sidebarActions}
-            listBody={listBody}
-          />,
-          sidebarSlot,
-        )}
-        {/* One issue at a time, like a chat on Threads: no tabs. */}
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-background">
-          {showingIssue && panelSurface && panelEnvironmentId !== null && rightPanelRef !== null ? (
-            <div className="flex min-h-0 flex-1 flex-col">
-              {detailFor(panelSurface, panelEnvironmentId, rightPanelRef)}
-            </div>
-          ) : (
-            <p className="m-auto px-6 text-sm text-muted-foreground">
-              <T>Pick an issue from the list to open it here.</T>
-            </p>
-          )}
-        </div>
-      </>
-    );
-
+  const IssueDetailFrame = sidebarSlot === null ? RightPanelTabs : IssuePageFrame;
   return (
     <SidebarInset
       {...workspaceAreaProps("issues", 1)}
       className="h-dvh min-h-0 overflow-hidden overscroll-y-none"
     >
       <div className="relative flex min-h-0 flex-1">
-        {sidebarPage ?? (
-        <div className="@container/issue-list flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden bg-background">
+        <IssueListColumn
+          sidebar={
+            sidebarSlot === null ? null : (
+              <IssuesSidebarList
+                slot={sidebarSlot}
+                search={search}
+                onSearch={updateSearch}
+                busy={
+                  (search.q ?? "") !== debouncedQuery ||
+                  (debouncedQuery.length > 0 && list.isPending)
+                }
+                refreshing={list.isPending}
+                onRefresh={list.refresh}
+                options={{
+                  state: resolveFilterOptions(STATE_TABS, resolve),
+                  involvement: resolveFilterOptions(INVOLVEMENT_TABS, resolve),
+                  sort: resolveFilterOptions(SORT_OPTIONS, resolve),
+                  host: hostOptions,
+                }}
+                filters={{ scopes: filterScopes, projects: filterProjects, hiddenProjects }}
+              >
+                {listBody}
+              </IssuesSidebarList>
+            )
+          }
+          idle={!presence.present}
+          className="@container/issue-list flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden bg-background"
+        >
           <WorkspacePageHeader
             electron={isElectron}
             reserveNativeControls={!rightPanelState.isOpen}
@@ -1024,6 +829,8 @@ export function IssuesPage() {
                       (search.q ?? "") !== debouncedQuery ||
                       (debouncedQuery.length > 0 && list.isPending)
                     }
+                    onChange={(q) => updateSearch({ q: q || undefined })}
+                    onSubmit={(q) => updateSearch({ q: q || undefined })}
                   />
                 </div>
                 <PullRequestCompactFilterMenu
@@ -1091,14 +898,13 @@ export function IssuesPage() {
               {listBody}
             </WorkspacePageContainer>
           </div>
-        )}
+        </IssueListColumn>
 
-        {sidebarSlot === null &&
-        presence.present &&
+        {presence.present &&
         renderedSurface &&
         panelEnvironmentId !== null &&
         rightPanelRef !== null ? (
-          <RightPanelTabs
+          <IssueDetailFrame
             ref={rightPanelTabsRef}
             mode="inline"
             open={rightPanelState.isOpen}
@@ -1156,8 +962,57 @@ export function IssuesPage() {
             pullRequestsAvailable={false}
             deviceAvailable={false}
           >
-            {detailFor(renderedSurface, panelEnvironmentId, rightPanelRef)}
-          </RightPanelTabs>
+            <PullRequestMarkdownPanelContext value={rightPanelRef}>
+              {renderedSurface.kind === "issue" ? (
+                <IssueDetailPanel
+                  key={`${panelEnvironmentId}:${renderedSurface.id}`}
+                  environmentId={panelEnvironmentId}
+                  listEntry={panelListEntry}
+                  reference={issuePanelReference({
+                    projectId: renderedSurface.projectId as ProjectId,
+                    tracker: renderedSurface.tracker as IssueTrackerKind,
+                    host: renderedSurface.host,
+                    scope: renderedSurface.scope,
+                    key: renderedSurface.key,
+                  })}
+                  url={renderedSurface.url}
+                  onSelectPullRequest={(reference) => {
+                    if (sidebarSlot !== null)
+                      return openPullRequestPage(reference, panelEnvironmentId);
+                    useRightPanelStore.getState().openPullRequest(rightPanelRef, {
+                      projectId: reference.projectId,
+                      repository: reference.repository,
+                      number: reference.number,
+                      ...(reference.host === undefined ? {} : { host: reference.host }),
+                      environmentId: panelEnvironmentId,
+                    });
+                  }}
+                  onSelectIssue={({ host, ...reference }) =>
+                    selectEntry({
+                      ...reference,
+                      ...(host === undefined ? {} : { host }),
+                      environmentId: panelEnvironmentId,
+                    })
+                  }
+                />
+              ) : (
+                <PullRequestDetailPanel
+                  key={renderedSurface.id}
+                  getShortcutContext={getShortcutContext}
+                  shortcutsEnabled={panelSurface?.id === renderedSurface.id}
+                  environmentId={panelEnvironmentId}
+                  reference={{
+                    projectId: (renderedSurface as PullRequestSurface).projectId as ProjectId,
+                    repository: (renderedSurface as PullRequestSurface).repository,
+                    number: (renderedSurface as PullRequestSurface).number,
+                    ...((renderedSurface as PullRequestSurface).host
+                      ? { host: (renderedSurface as PullRequestSurface).host }
+                      : {}),
+                  }}
+                />
+              )}
+            </PullRequestMarkdownPanelContext>
+          </IssueDetailFrame>
         ) : null}
       </div>
     </SidebarInset>
@@ -1169,10 +1024,7 @@ function FilterMenu<Value extends string>({
   value,
   options,
   onChange,
-  compact = false,
 }: {
-  /** Personal build: an icon in the Issues sidebar's search bar. */
-  compact?: boolean;
   label: string;
   value: Value;
   options: ReadonlyArray<PullRequestFilterOption<Value>>;
@@ -1182,26 +1034,10 @@ function FilterMenu<Value extends string>({
   if (!current) return null;
   return (
     <Menu>
-      {compact ? (
-        <MenuTrigger
-          render={
-            <SidebarHeaderIconButton
-              label={`${label}: ${current.label}`}
-              isActive={current !== options[0]}
-            />
-          }
-        >
-          <PullRequestFilterOptionIcon option={current} />
-        </MenuTrigger>
-      ) : (
-        <MenuTrigger
-          aria-label={`${label}: ${current.label}`}
-          render={<Button variant="outline" />}
-        >
-          <PullRequestFilterOptionIcon option={current} />
-          <span className="truncate">{current.label}</span>
-        </MenuTrigger>
-      )}
+      <MenuTrigger aria-label={`${label}: ${current.label}`} render={<Button variant="outline" />}>
+        <PullRequestFilterOptionIcon option={current} />
+        <span className="truncate">{current.label}</span>
+      </MenuTrigger>
       <MenuPopup align="start">
         <MenuRadioGroup value={value} onValueChange={(next) => onChange(next as Value)}>
           {options.map((option) => (
