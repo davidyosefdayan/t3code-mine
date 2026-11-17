@@ -9,7 +9,7 @@ import {
 describe("thread details items", () => {
   it.each([
     { legacy: true, items: { usage: false }, usage: false, context: true },
-    { legacy: false, items: { usage: true, retired: false }, usage: true, context: false },
+    { legacy: false, items: { usage: true, retired: false }, usage: true, context: true },
   ])("resolves Usage and Context from overrides and the retired Labs flag: %o", (row) => {
     const visibility = resolveThreadDetailsVisibility({
       threadDetailsItems: row.items,
