@@ -288,14 +288,15 @@ it("notifies for a request added while a cursor-only snapshot keeps the thread l
   expect(TestNotification.sent[0]?.title).toBe("Approval needed");
 });
 
+// Personal build: notifications lead with the chat's title; the kind is the body.
 it.each(["hasPendingApprovals"] as const)(
-  "badges %s and clears when notifications are disabled",
+  "alerts on %s and closes the alert when notifications are disabled",
   async (flag) => {
     await using app = setup();
     app.start();
     state.shells.set("one", shell({ [flag]: true }));
     await vi.waitFor(() => expect(TestNotification.sent).toHaveLength(1));
-    expect(state.badge).toHaveBeenLastCalledWith(1);
+    // Personal build: the Dock badge counts chats that need you (NeedsYouDockBadge), not alerts.
     const notification = TestNotification.sent[0]!;
     notification.dispatchEvent(new Event("click"));
     expect(state.navigate).toHaveBeenCalledWith({
@@ -304,7 +305,6 @@ it.each(["hasPendingApprovals"] as const)(
     });
     state.mode = "sound";
     app.changeSettings();
-    expect(state.badge).toHaveBeenLastCalledWith(0);
     expect(notification.close).toHaveBeenCalled();
   },
 );
@@ -326,6 +326,7 @@ it.each(["hasPendingApprovals"] as const)(
     const title = flag === "hasPendingApprovals" ? "Approval needed" : "Input needed";
     await vi.waitFor(() => expect(TestNotification.sent).toHaveLength(2));
     expect(TestNotification.sent.map(({ title }) => title)).toEqual([title, title]);
+    expect(TestNotification.sent.map(({ options }) => options.body)).toEqual([title, title]);
   },
 );
 
@@ -358,7 +359,7 @@ it.each([false])(
       }),
     });
     const monitor = [{ taskId: "watch", kind: "monitor" as const }];
-    const titles = () => TestNotification.sent.map(({ title }) => title);
+    const titles = () => TestNotification.sent.map(({ options }) => options.body);
     state.shells.set(
       "one",
       watching("turn", "completed", "2026-09-13T07:00:01.000Z", false, monitor),
@@ -428,13 +429,14 @@ it.each(["hasPendingApprovals", "hasPendingUserInput"] as const)(
 
     await vi.waitFor(() => expect(TestNotification.sent).toHaveLength(3));
     expect(TestNotification.sent.map(({ title }) => title)).toEqual([
+    expect(TestNotification.sent.map(({ options }) => options.body)).toEqual([
       "Approval needed",
       "Thread completed",
       flag === "hasPendingApprovals" ? "Approval needed" : "Input needed",
     ]);
     state.shells.set("one", { ...shell(completed, asking, offline, done), status: "cached" });
     state.shells.set("one", shell(completed, asking, offline, done));
-    expect(TestNotification.sent.map(({ title }) => title)).toEqual([
+    expect(TestNotification.sent.map(({ options }) => options.body)).toEqual([
       "Approval needed",
       "Thread completed",
       flag === "hasPendingApprovals" ? "Approval needed" : "Input needed",

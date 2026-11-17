@@ -38,6 +38,7 @@ import {
   ProviderSessionId,
   RunId,
   WS_METHODS,
+  UpstreamWsRpcGroup,
   WsRpcGroup,
   WsServerRefreshProvidersRpc,
   WsSubscribeServerConfigRpc,

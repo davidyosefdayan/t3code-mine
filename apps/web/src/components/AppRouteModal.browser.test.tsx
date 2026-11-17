@@ -30,7 +30,7 @@ describe("AppRouteModal", () => {
     expect(onCommit).toHaveBeenCalledWith("Keep titles short");
   });
 
-  // regression: #42075. Navigation: Back (mod+[) leaves the Settings route without closing the dialog.
+  // regression: #42075. Navigation: Back (mod+[) leaves the Settings route without closing it.
   it("commits a focused field when the route goes back", async () => {
     const onCommit = vi.fn();
     function SettingsRoute() {
@@ -53,7 +53,9 @@ describe("AppRouteModal", () => {
     await page.getByRole("textbox", { name: "Instructions" }).fill("Keep titles short");
     screen.router!.history.back();
 
-    await expect.element(page.getByRole("dialog", { name: "Settings" })).not.toBeInTheDocument();
+    await expect
+      .element(page.getByRole("textbox", { name: "Instructions" }))
+      .not.toBeInTheDocument();
     expect(onCommit).toHaveBeenCalledWith("Keep titles short");
   });
 });

@@ -178,8 +178,8 @@ describe("theme files", () => {
   it("keeps optional light and dark palettes under one theme id", () => {
     const theme = parseThemeFile({
       version: THEME_FILE_VERSION,
-      id: "rosewood",
-      name: "Rosewood",
+      id: "juniper",
+      name: "Juniper",
       appearance: "light",
       colors: { canvas: "#f8fbff", text: "#10243d" },
       variants: {
@@ -320,8 +320,8 @@ describe("theme files", () => {
     const createdTheme = installCustomTheme(
       parseThemeFile({
         version: THEME_FILE_VERSION,
-        id: "rosewood",
-        name: "Rosewood",
+        id: "juniper",
+        name: "Juniper",
         appearance: "light",
         colors: { canvas: "#f8fbff", accent: "#5b6cff" },
         sidebarArtwork: true,
@@ -329,30 +329,30 @@ describe("theme files", () => {
     );
     const updatedTheme = updateCustomTheme({
       ...createdTheme,
-      label: "Rosewood Night",
+      label: "Juniper Night",
       colors: { ...createdTheme.colors, accent: "hsl(263 70% 58%)" },
     });
 
     expect(updatedTheme).toMatchObject({
-      id: "rosewood",
-      label: "Rosewood Night",
+      id: "juniper",
+      label: "Juniper Night",
       colors: { accent: canonical("hsl(263 70% 58%)") },
     });
     expect(updatedTheme).not.toHaveProperty("sidebarArtwork");
     const storedThemes = JSON.parse(stored.get(CUSTOM_THEMES_STORAGE_KEY) ?? "[]");
     expect(storedThemes[0]).toEqual(untouchedTheme);
     expect(storedThemes[1]).toMatchObject({
-      id: "rosewood",
-      label: "Rosewood Night",
+      id: "juniper",
+      label: "Juniper Night",
       colors: { accent: canonical("hsl(263 70% 58%)") },
     });
     expect(storedThemes[1]).not.toHaveProperty("sidebarArtwork");
     invalidateCustomThemes();
-    expect(getCustomThemes().find((theme) => theme.id === "rosewood")).toMatchObject({
-      id: "rosewood",
+    expect(getCustomThemes().find((theme) => theme.id === "juniper")).toMatchObject({
+      id: "juniper",
       colors: { accent: canonical("hsl(263 70% 58%)") },
     });
-    removeCustomTheme("rosewood");
+    removeCustomTheme("juniper");
     expect(JSON.parse(stored.get(CUSTOM_THEMES_STORAGE_KEY) ?? "[]")).toEqual([untouchedTheme]);
 
     vi.unstubAllGlobals();
@@ -376,8 +376,8 @@ describe("theme files", () => {
       installCustomTheme(
         parseThemeFile({
           version: THEME_FILE_VERSION,
-          id: "rosewood",
-          name: "Rosewood",
+          id: "juniper",
+          name: "Juniper",
           appearance: "light",
           colors: { accent: "#5b6cff" },
         }),
