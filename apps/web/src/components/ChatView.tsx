@@ -371,6 +371,7 @@ import {
   PullRequestThreadDialogHost,
   RevertConfirmHost,
 } from "./chat/ChatOverlayHosts";
+import { collectChatMedia, withChatMedia } from "./chat/chatMediaGallery";
 import type { AssistantCitationRequest } from "./chat/AssistantCitationSource";
 import { useCitedHistory } from "./chat/citationProcedure";
 import type {
@@ -463,6 +464,7 @@ import {
 } from "../state/session";
 import { useAtomCommand } from "../state/use-atom-command";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
+import { useThreadAutoCompact } from "./chat/ThreadDetailsCompaction";
 import { useAtomQueryRunner } from "../state/use-atom-query-runner";
 import { observeResize } from "~/lib/observeResize";
 import { ThreadVisitWatermark } from "./chat/ThreadVisitWatermark";
@@ -3078,16 +3080,25 @@ export default function ChatView(props: ChatViewProps) {
     pendingUserInputs.length > 0;
   // A typed /compact queues behind a running turn, so only the immediate compaction waits for idle.
   const compactDisabled = compactThreadUnavailable || isWorking || missingWorkspace !== null;
+  // Personal build: the card's Compaction item.
+  const autoCompact = useThreadAutoCompact({
+    environmentId,
+    threadId: activeThread?.id ?? null,
+    projection: serverProjection,
+    settings,
+    providerInstanceId: activeProviderInstanceId ?? ProviderInstanceId.make("claudeAgent"),
+  });
   // The context window is the current conversation's, so neither a handoff destination nor
   // the fresh session armed by /clear inherits it.
   const resumeCompactionDeadlineMs =
     activeContextWindow &&
     pendingHandoff === null &&
     !freshSessionPending &&
+    // Personal build: the stale-chat Compact chip belongs to "When you return" only.
     resolveIdleCompaction(
       settings,
       activeProviderInstanceId ?? ProviderInstanceId.make("claudeAgent"),
-    ) !== "off" &&
+    ) === "onReturn" &&
     !resumeCompactionPermanentlyDismissed &&
     !nativeResumeCompactionDismissed &&
     !compactDisabled &&
@@ -3732,6 +3743,9 @@ export default function ChatView(props: ChatViewProps) {
   const onComposerCompactContextStable = useStableCallback(onCompactContext);
   // Rebuilt on every item update but only read from key handlers, so the composer can skip those.
   const readPromptHistoryStable = useStableCallback(readPromptHistory);
+  const compactFromThreadDetailsStable = useStableCallback(() =>
+    composerRef.current?.compactContext(),
+  );
   // Read from the projection the footer renders, so the scroll below sees the new message.
   const pendingGuestMessageIds =
     serverProjection?.thread.guestShare?.messages.flatMap((message) =>
@@ -4195,7 +4209,7 @@ export default function ChatView(props: ChatViewProps) {
             {isElectron && rightPanelControlsAtRoot ? (
               <span
                 aria-hidden
-                className="pointer-events-none fixed top-[var(--workspace-controls-top)] right-[var(--workspace-controls-right)] h-[var(--workspace-topbar-height)] w-28 [-webkit-app-region:no-drag]"
+                className="pointer-events-none fixed top-[calc(var(--workspace-controls-top)+0.5rem)] right-[calc(var(--workspace-controls-right)+0.5rem)] h-[var(--workspace-topbar-height)] w-28 [-webkit-app-region:no-drag]"
               />
             ) : null}
             {!rightPanelControlsAtRoot && !rightPanelControlsInPanel ? panelLayoutControls : null}
@@ -4338,6 +4352,8 @@ export default function ChatView(props: ChatViewProps) {
                     )
                   }
                   listRef={legendListRef}
+                  // Personal build: the chat-style conversation (chat/chatTimelineRows.ts).
+                  chatStyle
                   runs={serverProjection?.runs ?? []}
                   latestRun={activeActivityRun}
                   announcedRun={announcedRun(activeActivityRun, serverProjection?.runs ?? [])}
@@ -4841,6 +4857,9 @@ export default function ChatView(props: ChatViewProps) {
                     contextWindow: activeContextWindow,
                   }}
                   taskList={detailsTaskList}
+                  // Personal build: the composer's guarded /compact, offered where it can run.
+                  onCompactContext={compactDisabled ? undefined : compactFromThreadDetailsStable}
+                  autoCompact={autoCompact}
                 />
 
                 <PullRequestThreadDialogHost

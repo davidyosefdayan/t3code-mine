@@ -373,7 +373,9 @@ function isClaudeEnvTruthy(value: string | undefined): boolean {
 
 function claudeAutoCompactThreshold(autoCompactWindow: string, maxTokens: number | null) {
   const windowTokens = Number(autoCompactWindow);
-  return windowTokens > 0 && (maxTokens === null || windowTokens < maxTokens)
+  // Personal build: includes a limit equal to the model's. A chat's own limit changes while Claude
+  // runs, and Claude's own answer stays at the limit it started with.
+  return windowTokens > 0 && (maxTokens === null || windowTokens <= maxTokens)
     ? { autoCompactThreshold: windowTokens - CLAUDE_AUTO_COMPACT_RESERVE_TOKENS }
     : {};
 }
@@ -5985,6 +5987,8 @@ interface ClaudeLiveQueryContext {
   pendingSelection: CompiledClaudeModelSelection | undefined;
   readonly program: string | undefined;
   readonly startedWithApiModelId: string;
+  // Personal build: the chat's compact limit this process runs with; null is the provider's.
+  compactWindow: number | null;
   readonly closed: Deferred.Deferred<void, never>;
   lastTurn: ActiveClaudeTurnContext | null;
   // "early" echoes on the first frame; "acknowledged" confirms uuid acceptance, but resume turns can still precede the prompt.
@@ -6711,6 +6715,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
     cwd: string | null,
     modelSelection: ModelSelection,
     launchArgSettings: ClaudeSdkSettings | undefined,
+    chatWindow?: number | null,
   ) {
     const launchEnvString = (name: string) => {
       const value = launchArgSettings?.env?.[name];
@@ -6740,6 +6745,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
       (entry) => typeof entry?.autoCompactEnabled === "boolean",
     );
     if (explicitEnabled?.autoCompactEnabled === false) return "";
+    if (chatWindow != null) return String(chatWindow);
     if (adapterOptions.settings.autoCompactWindow !== "")
       return adapterOptions.settings.autoCompactWindow;
     const validWindow = (value: unknown) => {
@@ -15247,6 +15253,37 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             ),
           );
 
+        // Personal build: a changed compact limit goes to the running process. Through env,
+        // since Claude ranks CLAUDE_CODE_AUTO_COMPACT_WINDOW above the autoCompactWindow setting.
+        const applyCompactWindowLive = Effect.fnUntraced(function* (
+          live: ClaudeLiveQueryContext,
+          turnInput: ProviderAdapter.ProviderAdapterV2TurnInput,
+        ) {
+          const window = turnInput.appThread.autoCompactWindow ?? null;
+          if (live.compactWindow === window) return;
+          const value =
+            window !== null
+              ? String(window)
+              : yield* resolveAutoCompactWindow(
+                  live.settingsCwd,
+                  turnInput.modelSelection,
+                  live.launchArgSettings,
+                );
+          // A null entry removes the variable, leaving Claude's own default.
+          const env = { CLAUDE_CODE_AUTO_COMPACT_WINDOW: value === "" ? null : value };
+          yield* live.query.applyFlagSettings({ env: env as Record<string, string> }).pipe(
+            Effect.tap(() =>
+              Effect.sync(() => {
+                live.compactWindow = window;
+              }),
+            ),
+            Effect.catchTags({
+              ClaudeAgentSdkQueryRunnerError: (cause) =>
+                Effect.logWarning("orchestration-v2.claude-compact-window-apply-failed", { cause }),
+            }),
+          );
+        });
+
         const openQuery = Effect.fnUntraced(function* (
           turnInput: ProviderAdapter.ProviderAdapterTurnInput,
           nativeThreadId: string,
@@ -15434,6 +15471,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                 );
             }
             if ((yield* Ref.get(queryContext)) === existing && !existing.stopping) {
+              yield* applyCompactWindowLive(existing, turnInput);
               return existing;
             }
           }
@@ -15532,7 +15570,14 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
               ? {}
               : { workspace: turnInput.runtimePolicy.workspace }),
             attachmentsDir,
-            settings: adapterOptions.settings,
+            // Personal build: the chat's own compact limit replaces the provider's.
+            settings:
+              turnInput.appThread.autoCompactWindow == null
+                ? adapterOptions.settings
+                : {
+                    ...adapterOptions.settings,
+                    autoCompactWindow: String(turnInput.appThread.autoCompactWindow),
+                  },
             // Delegated threads have no one typing, so they never ask for suggestions.
             promptSuggestions:
               !isDelegatedAppThread(turnInput.appThread) && (yield* promptSuggestionsEnabled),
@@ -15661,6 +15706,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             pendingSelection: undefined,
             program,
             startedWithApiModelId: compiledSelection.apiModelId,
+            compactWindow: turnInput.appThread.autoCompactWindow ?? null,
             closed,
             lastTurn: null,
             promptEchoMode: "unknown",
@@ -16031,6 +16077,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
               querySession.settingsCwd,
               turnInput.modelSelection,
               querySession.launchArgSettings,
+              turnInput.appThread.autoCompactWindow,
             );
             const context: ActiveClaudeTurnContext = {
               input:
