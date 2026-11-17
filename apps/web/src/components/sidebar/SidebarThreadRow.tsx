@@ -42,6 +42,7 @@ import {
   AlarmClockIcon,
   AlarmClockOffIcon,
   ArrowRightLeftIcon,
+  BellOffIcon,
   BotIcon,
   CheckIcon,
   CircleAlertIcon,
@@ -160,6 +161,7 @@ import { useThreadHasUnsentDraft } from "../../composerDraftStore";
 import { ThreadDetailsIssueRows } from "../chat/ThreadDetailsIssueRows";
 import { IssueGlyph, issueStatePresentation } from "../issue/issuePresentation";
 import { useThreadIntentPrefetch } from "./useThreadIntentPrefetch";
+import { WAITING_ON_YOU_LABELS } from "../needsYouCount";
 
 // The fields thread rows show. Provider status pushes refresh `checkedAt`,
 // status and auth on every provider; leaving those out keeps each
@@ -721,6 +723,8 @@ type SidebarThreadRowProps = {
   onUnsettle: (threadRef: ScopedThreadRef) => void;
   onSnooze: (threadRef: ScopedThreadRef, preset: Pick<SnoozePreset, "snoozedUntil">) => void;
   onUnsnooze: (threadRef: ScopedThreadRef) => void;
+  // Personal build: a hover button takes a chat out of Needs you.
+  onClearWaitingOnYou?: ((threadRef: ScopedThreadRef) => void) | undefined;
   onUnpin: (threadRef: ScopedThreadRef) => void;
   onAcknowledgeWoke: (threadRef: ScopedThreadRef, visitedAt: string) => void;
   onFileDropThreads?: ((threadRef: ScopedThreadRef, files: File[]) => void) | undefined;
@@ -972,6 +976,14 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                           className: "text-success-foreground",
                         }
                       : null;
+  // Personal build: a chat an agent marked Needs you says what for (Merge ready, Review…).
+  const agentMarkStatus = thread.waitingOnYou
+    ? {
+        label: WAITING_ON_YOU_LABELS[thread.waitingOnYou.kind],
+        icon: "request" as const,
+        className: "text-warning-foreground",
+      }
+    : null;
   const topStatus =
     status === "connecting" || status === "reconnecting" || status === "offline"
       ? {
@@ -984,7 +996,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           icon: "connection" as const,
           className: "text-muted-foreground",
         }
-      : runStatus;
+      : (runStatus ?? agentMarkStatus);
   const isWokeStatus = topStatus?.icon === "woke";
 
   const branchMismatch = resolveLocalCheckoutBranchMismatch({
@@ -1088,6 +1100,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     event.stopPropagation();
     onSettle(threadRef);
   };
+  const handleClearWaitingOnYouClick = (event: ReactMouseEvent) => {
+    event.preventDefault();
+    event.stopPropagation();
+    props.onClearWaitingOnYou?.(threadRef);
+  };
   const handleActionPointerDown = (event: ReactPointerEvent) => {
     if (!event.isPrimary || event.button !== 0) return;
     event.stopPropagation();
@@ -1137,8 +1154,12 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   if (snoozeGateOpened && snoozeGateOpensAt !== null) {
     setSnoozeGateClock({ thread, now: new Date(snoozeGateOpensAt).toISOString() });
   }
+  // Personal build: a pinned chat stays in view, so it can't be snoozed.
   const showSnoozeButton =
-    canTriageThread && props.snoozeSupported && canSnooze(thread, { now: snoozeGateNow });
+    canTriageThread &&
+    props.snoozeSupported &&
+    !props.isPinned &&
+    canSnooze(thread, { now: snoozeGateNow });
   // Closing here, not just masking, keeps the menu from reopening when the button returns.
   if (snoozeMenuOpenRaw && !showSnoozeButton) setSnoozeMenuOpen(false);
   const snoozeMenuOpen = snoozeMenuOpenRaw && showSnoozeButton;
@@ -1952,6 +1973,26 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                         environmentId={thread.environmentId}
                       />
                     ) : null}
+                    {thread.waitingOnYou && props.onClearWaitingOnYou ? (
+                      <SharedTooltipTrigger
+                        side="right"
+                        render={
+                          <button
+                            type="button"
+                            aria-label={gt`Dismiss from Needs you`}
+                            onClick={handleClearWaitingOnYouClick}
+                            className="inline-flex cursor-pointer items-center gap-1 rounded-md bg-transparent px-1.5 text-xs text-muted-foreground hover:text-foreground"
+                          />
+                        }
+                        label={
+                          <>
+                            <T>Dismiss from Needs you</T>
+                          </>
+                        }
+                      >
+                        <BellOffIcon className="size-3.5" />
+                      </SharedTooltipTrigger>
+                    ) : null}
                     {props.settlementSupported ? (
                       <SharedTooltipTrigger
                         side="right"
@@ -2123,6 +2164,26 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                         timestampFormat={props.timestampFormat}
                         environmentId={thread.environmentId}
                       />
+                    ) : null}
+                    {thread.waitingOnYou && props.onClearWaitingOnYou ? (
+                      <SharedTooltipTrigger
+                        side="right"
+                        render={
+                          <button
+                            type="button"
+                            aria-label={gt`Dismiss from Needs you`}
+                            onClick={handleClearWaitingOnYouClick}
+                            className="inline-flex cursor-pointer items-center gap-1 rounded-md bg-transparent px-1.5 text-xs text-muted-foreground hover:text-foreground"
+                          />
+                        }
+                        label={
+                          <>
+                            <T>Dismiss from Needs you</T>
+                          </>
+                        }
+                      >
+                        <BellOffIcon className="size-3.5" />
+                      </SharedTooltipTrigger>
                     ) : null}
                     {props.settlementSupported ? (
                       <SharedTooltipTrigger
