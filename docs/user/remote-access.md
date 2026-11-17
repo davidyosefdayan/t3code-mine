@@ -79,6 +79,8 @@ Link two T3 Code machines (beta) so agents on one can launch, message, delegate 
 
 - **Access boundary**: Agents never get more permissions on the target than the link's access level or their own thread mode. Below Full access, linked agents can only modify threads they started and skip project setup scripts.
 - **Delegation**: Agents can target a linked machine with `delegate_task`, or ask you to link an unlinked machine via an in-thread approval card.
+- **Later runs**: If a delegated thread there runs again later, such as when a background command it started finishes, each later run reports back as a follow-up until this thread is stopped or the task is cancelled.
+- **Worktrees**: With `isolation: "worktree"`, each delegated task gets its own worktree there. It starts from the branch the agent names (`baseRef`, such as `origin/main`), or else from the branch on origin that has this thread's commit; an unpushed commit is refused.
 
 ### Read a linked machine's threads
 
