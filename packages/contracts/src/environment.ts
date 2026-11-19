@@ -122,8 +122,6 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   storageCleanup: Schema.optionalKey(Schema.Boolean),
   storageCleanupRun: Schema.optionalKey(Schema.Boolean),
   databaseStorage: Schema.optionalKey(Schema.Boolean),
-  /** Personal build: Settings → Storage lists worktree folders and can free or delete them. */
-  storageWorktrees: Schema.optionalKey(Schema.Boolean),
   otlpEndpointCheck: Schema.optionalKey(Schema.Boolean),
   /** Settings patches take `{ update }` text generator entries; older servers reject them. */
   textGeneratorUpdates: Schema.optionalKey(Schema.Boolean),
@@ -290,6 +288,16 @@ export const ExecutionEnvironmentDescriptor = Schema.Struct({
    */
   alwaysOn: Schema.optionalKey(Schema.Boolean),
   capabilities: ExecutionEnvironmentCapabilities,
+  /**
+   * Personal build: the fork build a server runs (`0.1.10+1003`), and a newer one it found
+   * (`update`), which its "Update server" flow installs. Absent on other servers.
+   */
+  forkBuild: Schema.optionalKey(
+    Schema.Struct({
+      version: TrimmedNonEmptyString,
+      update: Schema.optionalKey(TrimmedNonEmptyString),
+    }),
+  ),
 });
 export type ExecutionEnvironmentDescriptor = typeof ExecutionEnvironmentDescriptor.Type;
 

@@ -18,6 +18,7 @@ import {
   cliArchiveFileName,
   cliArchivePlatformKey,
   cliArchiveTarCommand,
+  cliReleaseArchiveLocation,
   cliReleaseAssetUrl,
   cliReleaseChannelOf,
   cliReleaseIndexPageUrl,
@@ -427,7 +428,11 @@ const fetchNamedReleaseAsset = Effect.fn("cloud.pinned_runtime.fetch_named_relea
     }
     return yield* fetchReleaseAsset(
       input.httpClient,
-      cliReleaseAssetUrl(input.version, fileName, input.releaseBaseUrl),
+      cliReleaseAssetUrl(
+        cliReleaseArchiveLocation(input.version).releaseVersion,
+        fileName,
+        input.releaseBaseUrl,
+      ),
       step,
       resume,
       onProgress,
@@ -512,7 +517,11 @@ const publishedArchive = Effect.fn("cloud.pinned_runtime.published_archive")(fun
   input: PinnedRuntimeInstallInput,
   platformKey: CliArchivePlatformKey,
 ) {
-  const fileName = cliArchiveFileName(input.version, platformKey);
+  // Personal build: a fork build's archive is in its own release, named with the upstream version.
+  const fileName = cliArchiveFileName(
+    cliReleaseArchiveLocation(input.version).archiveVersion,
+    platformKey,
+  );
   const canUseGithubApi = input.releaseBaseUrl === undefined && input.githubToken !== undefined;
   let releaseAssets: ReadonlyMap<string, string> | undefined;
   const fetchChecksumsFromApi = Effect.gen(function* () {
