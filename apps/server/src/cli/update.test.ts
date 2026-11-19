@@ -56,7 +56,7 @@ it.effect("authenticates each release page until the requested channel is found"
     const httpClient = HttpClient.make((request) => {
       const url = new URL(request.url);
       assert.equal(url.origin, "https://api.github.com");
-      assert.equal(url.pathname, "/repos/pingdotgg/t3code/releases");
+      assert.equal(url.pathname, "/repos/davidyosefdayan/t3code-mine/releases");
       assert.equal(request.headers.accept, "application/vnd.github+json");
       assert.equal(request.headers.authorization, "Bearer gh-token");
       const page = url.searchParams.get("page") ?? "";
@@ -70,6 +70,26 @@ it.effect("authenticates each release page until the requested channel is found"
     );
     assert.equal(version, "1.2.3");
     assert.deepStrictEqual(pages, ["1", "2"]);
+  }),
+);
+
+it.effect("a fork build looks for the newest fork release, not upstream's version", () =>
+  Effect.gen(function* () {
+    const httpClient = HttpClient.make((request) =>
+      Effect.succeed(
+        HttpClientResponse.fromWeb(
+          request,
+          Response.json([{ tag_name: "v0.1.10" }, { tag_name: "v0.1.1003" }]),
+        ),
+      ),
+    );
+    const resolve = (forkBuilds: boolean) =>
+      resolveNewestVersion("stable", forkBuilds).pipe(
+        Effect.provideService(HostProcess.Environment, {}),
+        Effect.provideService(HttpClient.HttpClient, httpClient),
+      );
+    assert.equal(yield* resolve(true), "0.1.10+1003");
+    assert.equal(yield* resolve(false), "0.1.10");
   }),
 );
 
