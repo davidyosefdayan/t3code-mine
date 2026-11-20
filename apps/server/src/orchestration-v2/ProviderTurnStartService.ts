@@ -30,6 +30,7 @@ import {
   RunAttemptId,
   NodeId,
   ThreadId,
+  withWaitingOnYouNotice,
 } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
@@ -1844,10 +1845,18 @@ export const layer: Layer.Layer<
         session,
       }).pipe(Effect.provideService(ProjectionStore.ProjectionStoreV2, projectionStore));
       // Part of the user text, so every way a turn starts carries it, after the user's own words.
-      const userText =
+      const requestedText =
         run.outputSchema === undefined || goalCommand || isProviderCommand(providerMessage)
           ? promptText
           : `${promptText}\n\n${outputInstructions(run.outputSchema)}`;
+      // Personal build: the agent learns its Needs you mark ended with the message that ended it.
+      const userText = isProviderCommand(providerMessage)
+        ? requestedText
+        : withWaitingOnYouNotice(
+            requestedText,
+            providerMessage.id,
+            projection.thread.waitingOnYouNotice,
+          );
       // A scheduled side session can leave the last visible answer outside the conversation we resume.
       // An undelivered send stays in the retry handoff until a prompt reaches the provider.
       const earlierRuns = projection.runs.filter((source) => source.ordinal < followUp.ordinal);

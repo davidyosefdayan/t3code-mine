@@ -4,7 +4,6 @@ import {
   resolveIdleCompaction,
 } from "@t3tools/contracts";
 import { COMPACTION_SUGGESTION_MIN_TOKENS } from "@t3tools/shared/claudeCompaction";
-import { latestSessionUsage } from "@t3tools/shared/idleCompactionStatus";
 import * as Effect from "effect/Effect";
 
 import { visibleThreadPullRequests } from "../../../sourceControl/threadPullRequests.ts";
@@ -38,8 +37,8 @@ export const layer = McpToolAccess.toLayer(MessagesToolkit, {
         if (input.kind === undefined || input.reason === undefined) {
           return yield* invalid("set needs `kind` and `reason`.");
         }
-        if (input.wakeOnMerge === true && input.pullRequest === undefined) {
-          return yield* invalid("`wakeOnMerge` needs `pullRequest`.");
+        if (input.guardPullRequest === true && input.pullRequest === undefined) {
+          return yield* invalid("`guardPullRequest` needs `pullRequest`.");
         }
         const linked =
           input.pullRequest === undefined
@@ -64,7 +63,9 @@ export const layer = McpToolAccess.toLayer(MessagesToolkit, {
                   number: linked.number,
                 },
               }),
-          ...(input.wakeOnMerge === undefined ? {} : { wakeOnMerge: input.wakeOnMerge }),
+          ...(input.guardPullRequest === undefined
+            ? {}
+            : { guardPullRequest: input.guardPullRequest }),
         };
         yield* threads
           .dispatch({
@@ -130,7 +131,13 @@ export const layer = McpToolAccess.toLayer(MessagesToolkit, {
         if (resolveIdleCompaction(current, thread.providerInstanceId) === "off") {
           return { scheduled: false, reason: "The user switched compaction off in Settings." };
         }
-        if ((latestSessionUsage(projection)?.usedTokens ?? 0) < COMPACTION_SUGGESTION_MIN_TOKENS) {
+        const usedTokens = projection.providerTurns
+          .filter((turn) => turn.providerThreadId === thread.activeProviderThreadId)
+          .flatMap((turn) => (turn.tokenUsage === undefined ? [] : [turn.tokenUsage]))
+          .toSorted(
+            (left, right) => Date.parse(right.updatedAt) - Date.parse(left.updatedAt),
+          )[0]?.usedTokens;
+        if ((usedTokens ?? 0) < COMPACTION_SUGGESTION_MIN_TOKENS) {
           return { scheduled: false, reason: "This thread is under 200,000 tokens; no need." };
         }
         yield* setAfterRun(activeRun.id);
