@@ -38,6 +38,8 @@ import {
 import { startDefaultThemeAdoption } from "./hooks/useDefaultTheme";
 import { startEnvironmentThemeRepaint } from "./hooks/useEnvironmentTheme";
 import { startThemeBackground } from "./themeBackground";
+import { startThemePanelPhoto } from "./themePanelPhoto";
+import { recolorPhotoThemesOnce } from "./themePhotoColors";
 import { readLocalStorageValue, subscribeLocalStorageKey } from "./hooks/useLocalStorage";
 import { startHostEnvironmentLookup } from "./state/primaryEnvironment";
 import {
@@ -47,7 +49,7 @@ import {
   startModelPreferencesMigration,
   subscribeClientSettings,
 } from "./hooks/useSettings";
-import { syncBrowserChromeTheme } from "./hooks/useTheme";
+import { refreshTheme, syncBrowserChromeTheme } from "./hooks/useTheme";
 import { startThreadVisitedMigration } from "./hooks/useThreadVisitedMigration";
 import { installDesktopPasteAsText } from "./lib/desktopPasteAsText";
 import { syncDocumentPinchZoomAttribute } from "./lib/pinchZoom";
@@ -300,6 +302,8 @@ export function startAppServices(): AppRouter {
   });
   startEnvironmentThemeRepaint();
   startThemeBackground();
+  startThemePanelPhoto();
+  void recolorPhotoThemesOnce().then((changed) => changed && refreshTheme());
   startBrowserChromeThemeSync(router);
   startDefaultThemeAdoption();
   startModelPreferencesMigration();

@@ -14,7 +14,8 @@ export const selectedSurfaceClassName =
   "bg-row-selected ring-1 ring-inset ring-row-selected-border";
 
 /** One title style for every group (New threads, Needs you, Pinned, Open,
-    Working, Snoozed, Settled). Clicking it collapses or expands the group. */
+    Working, Snoozed, Settled): the count and arrow on the right, like
+    upstream's shelves. Clicking it collapses or expands the group. */
 export function SidebarGroupButton(props: {
   label: string;
   count: number;
@@ -37,25 +38,22 @@ export function SidebarGroupButton(props: {
         "group/label flex h-7 w-full cursor-pointer items-center gap-1.5 rounded-lg px-3.5 text-left text-2xs font-semibold tracking-wider uppercase outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
         props.isDropTarget
           ? "text-primary"
-          : "text-sidebar-muted-foreground/80 hover:text-sidebar-foreground",
+          : "text-sidebar-muted-foreground/80 hover:text-sidebar-foreground in-data-[theme-backdrop]:text-sidebar-muted-foreground in-data-[theme-backdrop]:hover:text-sidebar-foreground",
       )}
     >
-      {props.label}
+      <span className="min-w-0 truncate">{props.label}</span>
       {props.emphasis ? (
-        <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-2xs font-semibold text-primary-foreground tabular-nums">
+        <span className="ml-auto inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-2xs font-semibold text-primary-foreground tabular-nums">
           {props.count}
         </span>
       ) : (
-        <span className="font-medium text-sidebar-muted-foreground/60 tabular-nums">
+        <span className="ml-auto font-medium text-sidebar-muted-foreground/60 tabular-nums in-data-[theme-backdrop]:text-sidebar-muted-foreground">
           {props.count}
         </span>
       )}
       <ChevronDownIcon
         aria-hidden
-        className={cn(
-          "ml-auto size-3.5 opacity-0 transition group-hover/label:opacity-100 group-focus-visible/label:opacity-100",
-          !props.expanded && "-rotate-90 opacity-100",
-        )}
+        className={cn("size-3.5 shrink-0 transition-transform", !props.expanded && "-rotate-90")}
       />
     </button>
   );

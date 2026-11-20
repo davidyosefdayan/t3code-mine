@@ -3205,11 +3205,22 @@ li[data-thread-item]:is([data-highlighted], :hover) + li[data-thread-item]::befo
 /* Personal build: a theme's photo fills the app's frame (top bar and rail) as one image,
    under a tint of the rail's color so its controls stay readable. Behind the chat it made
    text hard to read. */
-html[data-theme-backdrop] {
-  --theme-backdrop-tint: color-mix(in srgb, var(--color-sidebar-shell) 35%, transparent);
+/* Set without a photo too: the panel frosts of other photo themes are drawn ahead from them
+   (`themePanelPhoto.ts`). */
+html {
+  --theme-backdrop-tint-mix: 35%;
+  --photo-clamp: contrast(0.45) brightness(1.6) saturate(1.5);
 }
-html.dark[data-theme-backdrop] {
-  --theme-backdrop-tint: color-mix(in srgb, var(--color-sidebar-shell) 50%, transparent);
+html.dark {
+  --theme-backdrop-tint-mix: 50%;
+  --photo-clamp: contrast(0.6) brightness(0.66) saturate(1.3);
+}
+html[data-theme-backdrop] {
+  --theme-backdrop-tint: color-mix(
+    in srgb,
+    var(--color-sidebar-shell) var(--theme-backdrop-tint-mix),
+    transparent
+  );
 }
 /* Fixed attachment lines the copies up into one image. The rail needs its own copy: a
    collapsed thread list slides behind it. */
@@ -3225,9 +3236,13 @@ html[data-theme-backdrop]
 }
 /* Panel opacity and blur (Settings → Appearance) let the frame's photo through. The thread
    list is always more see-through than the chat (82% of its opacity), so the rail, the list
-   in the rail's hue, and the darker chat stay three steps. The tint and blur sit on a layer
-   behind each panel: a backdrop-filter on the panel itself would re-anchor its fixed
-   children (the chat's panel toggles) to the panel. */
+   in the rail's hue, and the darker chat stay three steps. Each panel's layer paints its tint
+   over the frame's photo pre-blurred and clamped (`themePanelPhoto.ts`), lined up by fixed
+   attachment. Live backdrop-filters here made Chromium drop whole panels for a frame. */
+html[data-theme-backdrop] {
+  --panel-photo: var(--theme-panel-photo, var(--theme-background-image)) center / cover no-repeat
+    fixed;
+}
 html[data-theme-backdrop] [data-variant="inset"] [data-slot="sidebar-inner"],
 html[data-theme-backdrop][data-panel-see-through] [data-slot="sidebar-inset"] {
   background: transparent !important;
@@ -3237,8 +3252,6 @@ html[data-theme-backdrop][data-panel-see-through] [data-slot="sidebar-inset"] {
     inset: 0;
     border-radius: inherit;
     pointer-events: none;
-    -webkit-backdrop-filter: blur(var(--panel-blur, 24px)) saturate(1.2);
-    backdrop-filter: blur(var(--panel-blur, 24px)) saturate(1.2);
   }
 }
 html[data-theme-backdrop] [data-variant="inset"] [data-slot="sidebar-inner"] {
@@ -3248,8 +3261,7 @@ html[data-theme-backdrop] [data-variant="inset"] [data-slot="sidebar-inner"] {
   }
 }
 /* A panel sheet (the list or the side panel floating on a narrow window) is cut from the same
-   frame as the docked panels: the frame's photo, blurred and clamped on a layer behind it, under
-   the docked panel's tint. Fixed photos need an untransformed box, hence no will-change. */
+   frame as the docked panels: the panel photo on a layer behind it, under the docked panel's tint. Fixed photos need an untransformed box, hence no will-change. */
 html[data-theme-backdrop] [data-panel-sheet] {
   background:
     linear-gradient(var(--theme-backdrop-tint), var(--theme-backdrop-tint)),
@@ -3269,12 +3281,11 @@ html[data-theme-backdrop] [data-panel-sheet] {
     border-radius: calc(var(--radius-xl) - 1px);
     pointer-events: none;
     box-shadow: none;
-    -webkit-backdrop-filter: blur(var(--panel-blur, 24px)) var(--photo-clamp);
-    backdrop-filter: blur(var(--panel-blur, 24px)) var(--photo-clamp);
-    background-color: color-mix(in srgb, var(--background) var(--panel-opacity, 100%), transparent);
+    --panel-tint: color-mix(in srgb, var(--background) var(--panel-opacity, 100%), transparent);
+    background: linear-gradient(var(--panel-tint), var(--panel-tint)), var(--panel-photo);
   }
   &[data-slot="sidebar"]::before {
-    background-color: color-mix(
+    --panel-tint: color-mix(
       in srgb,
       var(--color-sidebar-list) calc(var(--panel-opacity, 100%) * 0.82),
       transparent
@@ -3328,16 +3339,94 @@ html[data-theme-backdrop] [data-variant="inset"] [data-slot="sidebar-inner"] {
     border-radius: calc(var(--radius-xl) - 1px) 0 0 calc(var(--radius-xl) - 1px);
     right: -1px;
     border-inline-end: 1px solid var(--panel-line);
-    background-color: color-mix(
+    --panel-tint: color-mix(
       in srgb,
       var(--color-sidebar-list) calc(var(--panel-opacity, 100%) * 0.82),
       transparent
     );
+    background: linear-gradient(var(--panel-tint), var(--panel-tint)), var(--panel-photo);
   }
 }
+/* Readable over any photo, at any panel opacity: like Acrylic's luminosity layer, the list
+   and chat keep the photo's colors but clamp its brightness to a band (light in light mode,
+   dark in dark mode). Text on it uses one lightness per mode that passes 4.5:1 against both
+   ends of the list's band at 40% opacity (the chat's band is narrower); status colors keep
+   their hue. Rows drop their faded alphas here. */
+html[data-theme-backdrop] {
+  --photo-ink-l: 0.375;
+  --photo-ink-c: 0.85;
+  --photo-muted-l: 0.39;
+}
+html.dark[data-theme-backdrop] {
+  /* Above the solved 0.855: dark-mode status classes add a 80-90% alpha. */
+  --photo-ink-l: 0.89;
+  --photo-ink-c: 0.6;
+  --photo-muted-l: 0.815;
+}
+html[data-theme-backdrop] [data-variant="inset"] [data-slot="sidebar-inner"] {
+  --color-sidebar-muted-foreground: oklch(
+    from var(--sidebar-muted-foreground) var(--photo-muted-l) c h
+  );
+  --color-amber-600: oklch(
+    from var(--color-amber-500) var(--photo-ink-l) calc(c * var(--photo-ink-c)) h
+  );
+  --color-emerald-600: oklch(
+    from var(--color-emerald-500) var(--photo-ink-l) calc(c * var(--photo-ink-c)) h
+  );
+  --color-indigo-600: oklch(
+    from var(--color-indigo-500) var(--photo-ink-l) calc(c * var(--photo-ink-c)) h
+  );
+  --color-red-600: oklch(
+    from var(--color-red-500) var(--photo-ink-l) calc(c * var(--photo-ink-c)) h
+  );
+  --color-sky-600: oklch(
+    from var(--color-sky-500) var(--photo-ink-l) calc(c * var(--photo-ink-c)) h
+  );
+  --color-teal-600: oklch(
+    from var(--color-teal-500) var(--photo-ink-l) calc(c * var(--photo-ink-c)) h
+  );
+  --color-violet-600: oklch(
+    from var(--color-violet-500) var(--photo-ink-l) calc(c * var(--photo-ink-c)) h
+  );
+  --color-zinc-500: oklch(from var(--color-zinc-600) var(--photo-ink-l) c h);
+  --color-warning-foreground: oklch(
+    from var(--warning-foreground) var(--photo-ink-l) calc(c * var(--photo-ink-c)) h
+  );
+  --color-guest-foreground: oklch(
+    from var(--guest-foreground) var(--photo-ink-l) calc(c * var(--photo-ink-c)) h
+  );
+}
+html.dark[data-theme-backdrop] [data-variant="inset"] [data-slot="sidebar-inner"] {
+  --color-amber-300: oklch(
+    from var(--color-amber-500) var(--photo-ink-l) calc(c * var(--photo-ink-c)) h
+  );
+  --color-emerald-300: oklch(
+    from var(--color-emerald-500) var(--photo-ink-l) calc(c * var(--photo-ink-c)) h
+  );
+  --color-indigo-300: oklch(
+    from var(--color-indigo-500) var(--photo-ink-l) calc(c * var(--photo-ink-c)) h
+  );
+  --color-red-300: oklch(
+    from var(--color-red-500) var(--photo-ink-l) calc(c * var(--photo-ink-c)) h
+  );
+  --color-sky-300: oklch(
+    from var(--color-sky-500) var(--photo-ink-l) calc(c * var(--photo-ink-c)) h
+  );
+  --color-teal-300: oklch(
+    from var(--color-teal-500) var(--photo-ink-l) calc(c * var(--photo-ink-c)) h
+  );
+  --color-violet-300: oklch(
+    from var(--color-violet-500) var(--photo-ink-l) calc(c * var(--photo-ink-c)) h
+  );
+  --color-zinc-400: oklch(from var(--color-zinc-500) var(--photo-ink-l) c h);
+}
 html[data-theme-backdrop][data-panel-see-through] {
+  :is([data-slot="sidebar-inset"], [data-panel-sheet]) {
+    --color-muted-foreground: oklch(from var(--muted-foreground) var(--photo-muted-l) c h);
+  }
   [data-slot="sidebar-inset"]::before {
-    background-color: color-mix(in srgb, var(--background) var(--panel-opacity), transparent);
+    --panel-tint: color-mix(in srgb, var(--background) var(--panel-opacity), transparent);
+    background: linear-gradient(var(--panel-tint), var(--panel-tint)), var(--panel-photo);
   }
   /* Layout surfaces only: controls (switch thumbs, inputs, checkboxes) carry a data-slot
      and keep their fill. */

@@ -122,7 +122,10 @@ const RESERVED_IDS: ReadonlySet<string> = new Set([
   ...RESERVED_THEME_IDS,
   ...MINE_THEMES.map((theme) => theme.id),
 ]);
-const THEME_COLOR_ROLE_SET: ReadonlySet<string> = new Set([...THEME_COLOR_ROLES, ...THEME_RAIL_ROLES]);
+const THEME_COLOR_ROLE_SET: ReadonlySet<string> = new Set([
+  ...THEME_COLOR_ROLES,
+  ...THEME_RAIL_ROLES,
+]);
 type AnyThemeColorRole = ThemeColorRole | ThemeRailRole;
 
 export function isReservedThemeId(themeId: string): boolean {

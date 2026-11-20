@@ -17,6 +17,7 @@ import { toggleThemeEditorForTheme } from "./settings/themeEditorStore";
 import {
   STANDARD_THEME_CARDS,
   getThemeCardDefinition,
+  ThemeCardIcon,
   ThemePreviewCircle,
 } from "./settings/ThemePreviewCircles";
 import { stackedThreadToast, toastManager } from "./ui/toast";
@@ -82,7 +83,7 @@ export function useCommandPaletteThemeItems() {
       {
         value: "themes",
         label: gt`Change theme`,
-        items: themeCards.map(({ id, label, previews, icon }) => ({
+        items: themeCards.map(({ id, label, previews, icon, iconIsPhoto }) => ({
           kind: "action",
           value: id === null ? "theme:standard" : `theme:palette:${id}`,
           title: label,
@@ -95,7 +96,11 @@ export function useCommandPaletteThemeItems() {
           searchTerms: [label, "theme", "appearance"],
           // Personal build: the theme's own tile, as in Settings.
           icon: icon ? (
-            <img src={icon} alt="" className="size-4 shrink-0 rounded-sm" />
+            <ThemeCardIcon
+              src={icon}
+              isPhoto={iconIsPhoto}
+              className="size-4 shrink-0 rounded-sm"
+            />
           ) : (
             <PaletteIcon className={ITEM_ICON_CLASS} />
           ),
