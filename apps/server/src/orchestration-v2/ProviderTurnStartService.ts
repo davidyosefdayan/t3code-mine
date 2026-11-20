@@ -24,6 +24,7 @@ import {
   RunAttemptId,
   NodeId,
   ThreadId,
+  withWaitingOnYouNotice,
 } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
@@ -1394,12 +1395,16 @@ export const layer: Layer.Layer<
       });
       let effectiveHandoffs = handoffs;
       let resumeFellBack = false;
-      const messageText = withMessageSenderNote(
-        providerMessage,
-        projectComposerContextForProvider({
-          text: providerMessage.text,
-          records: providerMessage.context?.records ?? [],
-        }),
+      const messageText = withWaitingOnYouNotice(
+        withMessageSenderNote(
+          providerMessage,
+          projectComposerContextForProvider({
+            text: providerMessage.text,
+            records: providerMessage.context?.records ?? [],
+          }),
+        ),
+        providerMessage.id,
+        projection.thread.waitingOnYouNotice,
       );
       const slashCommand = isSlashCommandMessage(providerMessage);
       const goalDriver =
