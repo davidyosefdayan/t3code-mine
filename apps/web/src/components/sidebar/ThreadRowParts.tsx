@@ -41,7 +41,7 @@ import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { liveWorkLine } from "../liveWorkLine";
 import { sidebarMessagePreview } from "../messagePreview";
 import { ProjectFavicon, type ProjectFaviconProject } from "../ProjectFavicon";
-import { resolveSidebarThreadStatus } from "../Sidebar.logic";
+import { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
 import {
   ThreadPullRequestsMiniList,
   type TerminalStatusIndicator,
@@ -88,7 +88,7 @@ export function SidebarGroupButton(props: {
         "group/label flex h-7 w-full cursor-pointer items-center gap-1.5 rounded-lg px-3.5 text-left text-2xs font-semibold tracking-wider uppercase outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
         props.isDropTarget
           ? "text-primary"
-          : "text-sidebar-muted-foreground/80 hover:text-sidebar-foreground",
+          : "text-sidebar-muted-foreground/80 hover:text-sidebar-foreground in-data-[theme-backdrop]:text-sidebar-muted-foreground in-data-[theme-backdrop]:hover:text-sidebar-foreground",
       )}
     >
       {props.label}
@@ -97,7 +97,7 @@ export function SidebarGroupButton(props: {
           {props.count}
         </span>
       ) : (
-        <span className="font-medium text-sidebar-muted-foreground/60 tabular-nums">
+        <span className="font-medium text-sidebar-muted-foreground/60 tabular-nums in-data-[theme-backdrop]:text-sidebar-muted-foreground">
           {props.count}
         </span>
       )}
@@ -138,7 +138,7 @@ export function SidebarThreadCardBody(props: {
   const issues = thread.issues ?? [];
   const driverKind = providerEntry?.driverKind ?? null;
   const latestReply =
-    resolveSidebarThreadStatus(thread) === "working"
+    resolveThreadListStatus(thread) === "working"
       ? liveWorkLine(thread) || null
       : sidebarMessagePreview(thread.latestVisibleMessage?.text);
   return (
@@ -253,6 +253,8 @@ export function SidebarThreadCardBody(props: {
         <div className="flex flex-col gap-1 border-t border-border/60 pt-2 pl-0.5 text-xs text-muted-foreground">
           {pullRequests.length > 0 ? (
             <ThreadPullRequestsMiniList
+              environmentId={thread.environmentId}
+              projectId={thread.projectId}
               pullRequests={pullRequests}
               {...(props.onOpenPullRequest ? { onOpenPullRequest: props.onOpenPullRequest } : {})}
             />
@@ -556,7 +558,11 @@ function ThreadRowProviderStack(props: {
               current && shouldShowInstanceBadge(entry, props.providerEntryByInstanceId.values())
             }
             size="compact"
-            iconClassName={current ? "opacity-60" : "size-3 opacity-35 grayscale"}
+            iconClassName={
+              current
+                ? "opacity-60 in-data-[theme-backdrop]:opacity-100"
+                : "size-3 opacity-35 grayscale in-data-[theme-backdrop]:opacity-80"
+            }
           />
         );
       })}
@@ -577,7 +583,7 @@ function RowMetaLine(props: {
   trailing: ReactNode;
 }) {
   return (
-    <div className="flex h-4 min-w-0 items-center gap-1.5 text-xs text-sidebar-muted-foreground/75">
+    <div className="flex h-4 min-w-0 items-center gap-1.5 text-xs text-sidebar-muted-foreground/75 in-data-[theme-backdrop]:text-sidebar-muted-foreground">
       {props.project ? (
         <ProjectFavicon project={props.project} className="size-3 shrink-0 rounded-xs" />
       ) : null}

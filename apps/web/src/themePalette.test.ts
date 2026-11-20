@@ -51,8 +51,8 @@ function contrastRatio(first: string, second: string): number {
 }
 
 describe("theme files", () => {
-  // Personal build: rail colors and icons, and the fork's reserved theme ids.
-  it("reads rail colors and icons from theme files and reserves the built-in Mine theme ids", () => {
+  // Personal build: rail colors, icons and photos, and the fork's reserved theme ids.
+  it("reads rail colors, icons and photos from theme files and reserves the built-in Mine theme ids", () => {
     const file = { version: THEME_FILE_VERSION, appearance: "dark", name: "Night" };
     const theme = parseThemeFile({ ...file, colors: { rail: "#101c5c", railControl: "#2a3570" } });
     expect(theme.colors.rail).toBeDefined();
@@ -63,6 +63,17 @@ describe("theme files", () => {
     expect(
       parseThemeFile({ ...file, icon: "https://example.com/x.png", colors: { canvas: "#101820" } })
         .icon,
+    ).toBeUndefined();
+    const backdrop = "data:image/jpeg;base64,/9j/4AAQSkZJRg==";
+    const photoTheme = parseThemeFile({ ...file, backdrop, colors: { canvas: "#101820" } });
+    expect(photoTheme.backdrop).toBe(backdrop);
+    expect(JSON.parse(serializeThemeFile(photoTheme)).backdrop).toBe(backdrop);
+    expect(
+      parseThemeFile({
+        ...file,
+        backdrop: "https://example.com/x.jpg",
+        colors: { canvas: "#101820" },
+      }).backdrop,
     ).toBeUndefined();
     expect(() => parseThemeFile({ ...file, id: "paper", colors: { canvas: "#101820" } })).toThrow(
       /reserved/,

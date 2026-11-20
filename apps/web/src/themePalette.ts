@@ -65,7 +65,10 @@ const RESERVED_IDS: ReadonlySet<string> = new Set([
   ...RESERVED_THEME_IDS,
   ...MINE_THEMES.map((theme) => theme.id),
 ]);
-const THEME_COLOR_ROLE_SET: ReadonlySet<string> = new Set([...THEME_COLOR_ROLES, ...THEME_RAIL_ROLES]);
+const THEME_COLOR_ROLE_SET: ReadonlySet<string> = new Set([
+  ...THEME_COLOR_ROLES,
+  ...THEME_RAIL_ROLES,
+]);
 type AnyThemeColorRole = ThemeColorRole | ThemeRailRole;
 export type ThemeColorOverrides = Readonly<Partial<Record<AnyThemeColorRole, string>>>;
 export type ThemeVariantOverrides = Readonly<Partial<Record<ThemeAppearance, ThemeColorOverrides>>>;
@@ -84,6 +87,7 @@ export type ThemeFile = Readonly<{
   syntax?: ThemeDefinition["syntax"];
   icon?: string;
   iconDark?: string;
+  backdrop?: string;
 }>;
 
 const customThemeListeners = new Set<() => void>();
@@ -233,6 +237,8 @@ function parseThemeSyntax(value: unknown): ThemeDefinition["syntax"] {
     if (Object.keys(parsed).length > 0) syntax[appearance] = parsed;
   }
   return Object.keys(syntax).length > 0 ? syntax : undefined;
+}
+
 // Personal build: a theme icon is a small image data URL (or a bundled app path).
 const MAX_THEME_ICON_LENGTH = 400_000;
 function isThemeIcon(value: unknown): value is string {
@@ -241,6 +247,17 @@ function isThemeIcon(value: unknown): value is string {
     value.length <= MAX_THEME_ICON_LENGTH &&
     (/^data:image\/(png|jpeg|webp|gif);base64,[a-z0-9+/=]+$/i.test(value) ||
       /^\/palette-icons\/[a-z0-9-]+\.png$/.test(value))
+  );
+}
+
+// Personal build: a theme's photo is a data URL (or a bundled theme backdrop), stored with the theme.
+export const MAX_THEME_BACKDROP_LENGTH = 1_500_000;
+function isThemeBackdrop(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    value.length <= MAX_THEME_BACKDROP_LENGTH &&
+    (/^data:image\/(png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(value) ||
+      /^\/theme-backdrops\/[a-z0-9-]+\.jpg$/.test(value))
   );
 }
 
@@ -267,6 +284,7 @@ function parseStoredTheme(value: unknown): ThemeDefinition | null {
     ...(isThemeCss(value.css) && value.css.length > 0 ? { css: value.css } : {}),
     ...(isThemeIcon(value.icon) ? { icon: value.icon } : {}),
     ...(isThemeIcon(value.iconDark) ? { iconDark: value.iconDark } : {}),
+    ...(isThemeBackdrop(value.backdrop) ? { backdrop: value.backdrop } : {}),
   };
 }
 
@@ -1685,6 +1703,7 @@ export function parseThemeFile(value: unknown): ThemeDefinition {
     ...(value.css ? { css: value.css } : {}),
     ...(isThemeIcon(value.icon) ? { icon: value.icon } : {}),
     ...(isThemeIcon(value.iconDark) ? { iconDark: value.iconDark } : {}),
+    ...(isThemeBackdrop(value.backdrop) ? { backdrop: value.backdrop } : {}),
   };
 }
 
@@ -1717,6 +1736,7 @@ export function serializeThemeFile(theme: ThemeDefinition): string {
     ...(canonicalTheme.syntax ? { syntax: canonicalTheme.syntax } : {}),
     ...(canonicalTheme.icon ? { icon: canonicalTheme.icon } : {}),
     ...(canonicalTheme.iconDark ? { iconDark: canonicalTheme.iconDark } : {}),
+    ...(canonicalTheme.backdrop ? { backdrop: canonicalTheme.backdrop } : {}),
   };
   return `${JSON.stringify(file, null, 2)}\n`;
 }
@@ -1818,6 +1838,7 @@ export function applyThemeColorPreview(
   appearance: ThemeAppearance,
   syntax: ThemeDefinition["syntax"],
   css?: string,
+  backdrop?: string,
 ): void {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
@@ -1828,14 +1849,17 @@ export function applyThemeColorPreview(
   setAppThemeVariables(root, colors);
   applyContextChipVariables(root, colors);
   applyThemeCss(css);
-  // A draft has no published wallpaper, so the stored theme's must not show under it.
-  applyThemeBackground(undefined);
+  applyThemeBackdrop(root, backdrop, undefined);
   setAppliedThemeSyntax(syntax);
   setThemePreviewAppearance(appearance);
 }
 
 /** A built-in theme's own photo; otherwise the image an environment theme publishes. */
-function applyThemeBackdrop(root: HTMLElement, backdrop: string | undefined, themeId: string | undefined) {
+function applyThemeBackdrop(
+  root: HTMLElement,
+  backdrop: string | undefined,
+  themeId: string | undefined,
+) {
   if (backdrop) {
     applyThemeBackground(undefined);
     root.style.setProperty("--theme-background-image", `url("${backdrop}")`);
