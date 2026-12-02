@@ -42,6 +42,7 @@ import {
 import { startDefaultThemeAdoption } from "./hooks/useDefaultTheme";
 import { startEnvironmentThemeRepaint } from "./hooks/useEnvironmentTheme";
 import { startThemeBackground } from "./themeBackground";
+import { startThemePanelPhoto } from "./themePanelPhoto";
 import { readLocalStorageValue, subscribeLocalStorageKey } from "./hooks/useLocalStorage";
 import { startHostEnvironmentLookup } from "./state/primaryEnvironment";
 import {
@@ -288,6 +289,7 @@ export function startAppServices(): AppRouter {
   });
   startEnvironmentThemeRepaint();
   startThemeBackground();
+  startThemePanelPhoto();
   startBrowserChromeThemeSync(router);
   startDefaultThemeAdoption();
   startModelPreferencesMigration();

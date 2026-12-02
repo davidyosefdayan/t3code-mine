@@ -3106,9 +3106,13 @@ html[data-theme-backdrop]
 }
 /* Panel opacity and blur (Settings → Appearance) let the frame's photo through. The thread
    list is always more see-through than the chat (82% of its opacity), so the rail, the list
-   in the rail's hue, and the darker chat stay three steps. The tint and blur sit on a layer
-   behind each panel: a backdrop-filter on the panel itself would re-anchor its fixed
-   children (the chat's panel toggles) to the panel. */
+   in the rail's hue, and the darker chat stay three steps. Each panel's layer paints its tint
+   over the frame's photo pre-blurred and clamped (`themePanelPhoto.ts`), lined up by fixed
+   attachment. Live backdrop-filters here made Chromium drop whole panels for a frame. */
+html[data-theme-backdrop] {
+  --panel-photo: var(--theme-panel-photo, var(--theme-background-image)) center / cover no-repeat
+    fixed;
+}
 html[data-theme-backdrop] [data-variant="inset"] [data-slot="sidebar-inner"],
 html[data-theme-backdrop][data-panel-see-through] [data-slot="sidebar-inset"] {
   background: transparent !important;
@@ -3118,8 +3122,6 @@ html[data-theme-backdrop][data-panel-see-through] [data-slot="sidebar-inset"] {
     inset: 0;
     border-radius: inherit;
     pointer-events: none;
-    -webkit-backdrop-filter: blur(var(--panel-blur, 24px)) saturate(1.2);
-    backdrop-filter: blur(var(--panel-blur, 24px)) saturate(1.2);
   }
 }
 html[data-theme-backdrop] [data-variant="inset"] [data-slot="sidebar-inner"] {
@@ -3129,8 +3131,7 @@ html[data-theme-backdrop] [data-variant="inset"] [data-slot="sidebar-inner"] {
   }
 }
 /* A panel sheet (the list or the side panel floating on a narrow window) is cut from the same
-   frame as the docked panels: the frame's photo, blurred and clamped on a layer behind it, under
-   the docked panel's tint. Fixed photos need an untransformed box, hence no will-change. */
+   frame as the docked panels: the panel photo on a layer behind it, under the docked panel's tint. Fixed photos need an untransformed box, hence no will-change. */
 html[data-theme-backdrop] [data-panel-sheet] {
   background:
     linear-gradient(var(--theme-backdrop-tint), var(--theme-backdrop-tint)),
@@ -3150,12 +3151,11 @@ html[data-theme-backdrop] [data-panel-sheet] {
     border-radius: calc(var(--radius-xl) - 1px);
     pointer-events: none;
     box-shadow: none;
-    -webkit-backdrop-filter: blur(var(--panel-blur, 24px)) var(--photo-clamp);
-    backdrop-filter: blur(var(--panel-blur, 24px)) var(--photo-clamp);
-    background-color: color-mix(in srgb, var(--background) var(--panel-opacity, 100%), transparent);
+    --panel-tint: color-mix(in srgb, var(--background) var(--panel-opacity, 100%), transparent);
+    background: linear-gradient(var(--panel-tint), var(--panel-tint)), var(--panel-photo);
   }
   &[data-slot="sidebar"]::before {
-    background-color: color-mix(
+    --panel-tint: color-mix(
       in srgb,
       var(--color-sidebar-list) calc(var(--panel-opacity, 100%) * 0.82),
       transparent
@@ -3209,11 +3209,12 @@ html[data-theme-backdrop] [data-variant="inset"] [data-slot="sidebar-inner"] {
     border-radius: calc(var(--radius-xl) - 1px) 0 0 calc(var(--radius-xl) - 1px);
     right: -1px;
     border-inline-end: 1px solid var(--panel-line);
-    background-color: color-mix(
+    --panel-tint: color-mix(
       in srgb,
       var(--color-sidebar-list) calc(var(--panel-opacity, 100%) * 0.82),
       transparent
     );
+    background: linear-gradient(var(--panel-tint), var(--panel-tint)), var(--panel-photo);
   }
 }
 /* Readable over any photo, at any panel opacity: like Acrylic's luminosity layer, the list
@@ -3266,10 +3267,6 @@ html[data-theme-backdrop] [data-variant="inset"] [data-slot="sidebar-inner"] {
   --color-guest-foreground: oklch(
     from var(--guest-foreground) var(--photo-ink-l) calc(c * var(--photo-ink-c)) h
   );
-  &::before {
-    -webkit-backdrop-filter: blur(var(--panel-blur, 24px)) var(--photo-clamp);
-    backdrop-filter: blur(var(--panel-blur, 24px)) var(--photo-clamp);
-  }
 }
 html.dark[data-theme-backdrop] [data-variant="inset"] [data-slot="sidebar-inner"] {
   --color-amber-300: oklch(
@@ -3300,9 +3297,8 @@ html[data-theme-backdrop][data-panel-see-through] {
     --color-muted-foreground: oklch(from var(--muted-foreground) var(--photo-muted-l) c h);
   }
   [data-slot="sidebar-inset"]::before {
-    background-color: color-mix(in srgb, var(--background) var(--panel-opacity), transparent);
-    -webkit-backdrop-filter: blur(var(--panel-blur, 24px)) var(--photo-clamp);
-    backdrop-filter: blur(var(--panel-blur, 24px)) var(--photo-clamp);
+    --panel-tint: color-mix(in srgb, var(--background) var(--panel-opacity), transparent);
+    background: linear-gradient(var(--panel-tint), var(--panel-tint)), var(--panel-photo);
   }
   /* Layout surfaces only: controls (switch thumbs, inputs, checkboxes) carry a data-slot
      and keep their fill. */
