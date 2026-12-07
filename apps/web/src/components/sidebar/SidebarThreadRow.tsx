@@ -164,6 +164,7 @@ import { useThreadIntentPrefetch } from "./useThreadIntentPrefetch";
 import { WAITING_ON_YOU_LABELS } from "../needsYouCount";
 import { ReadAloudThreadIndicator } from "./ReadAloudThreadIndicator";
 import { threadRowPreview } from "./threadGroups";
+import { activeSurfaceClassName, selectedSurfaceClassName } from "./ThreadRowParts";
 
 // The fields thread rows show. Provider status pushes refresh `checkedAt`,
 // status and auth on every provider; leaving those out keeps each
@@ -1196,10 +1197,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     variantAction === "unsettle" &&
       !props.isActive &&
       "[&:not(:hover):not(:focus-within)_*:not(.live-activity-focus_*)]:text-secondary-label",
+    // Personal build: the open and selected chats keep our theme's row colors.
     props.isActive
-      ? "bg-sidebar-row-active text-sidebar-foreground light:ring-1 light:ring-inset light:ring-sidebar-border/70"
+      ? cn(activeSurfaceClassName, "text-sidebar-foreground")
       : isSelected || props.sweepAction !== null
-        ? "bg-sidebar-row-selected text-sidebar-foreground light:ring-1 light:ring-inset light:ring-sidebar-border/70"
+        ? cn(selectedSurfaceClassName, "text-sidebar-foreground")
         : hasUnsentDraft
           ? cn(draftSurfaceClassName, "text-sidebar-foreground")
           : shouldRecede
@@ -2079,14 +2081,13 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   return (
     <li
       data-thread-item={threadKey}
+      data-highlighted={props.isActive || isSelected || undefined}
       {...sortableRootProps}
       {...(fileDropHandlers ?? {})}
-      // The hints are the rendered heights inside py-0.5. Revealing the open thread measures rows
-      // that have not rendered yet, so a hint off by a pixel lands it a pixel short per row above.
-      className={cn(
-        "list-none py-0.5 [content-visibility:auto]",
-        sortable?.isDragging && "relative z-20",
-      )}
+      // The hints are the rendered heights. Revealing the open thread measures rows that have not
+      // rendered yet, so a hint off by a pixel lands it a pixel short per row above.
+      // Personal build: no gap between rows, so a card meets the hairlines in `index.css`.
+      className={cn("relative list-none [content-visibility:auto]", sortable?.isDragging && "z-20")}
       style={{ ...sortableRootProps.style, containIntrinsicSize: `auto ${cardHeight}` }}
     >
       <ThreadHoverCardTrigger

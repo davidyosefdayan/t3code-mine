@@ -912,7 +912,10 @@ describe("sidebar thread card layout", () => {
       const card = item.querySelector<HTMLElement>("[data-testid=sidebar-row-card] > div")!;
       const reserved =
         Number.parseFloat(getComputedStyle(item).containIntrinsicSize.replace("auto ", "")) / scale;
-      expect(Math.round(item.getBoundingClientRect().height / scale), state).toBe(heights[index]);
+      // Personal build: rows have no py-0.5, so the card is the li; the table keeps upstream's heights.
+      expect(Math.round(item.getBoundingClientRect().height / scale) + 4, state).toBe(
+        heights[index],
+      );
       expect(reserved + 4, `${state} reserved`).toBe(
         ("reserved" in row ? row.reserved : heights)[index],
       );
