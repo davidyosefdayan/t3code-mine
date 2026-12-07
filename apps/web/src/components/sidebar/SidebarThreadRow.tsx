@@ -157,11 +157,13 @@ import {
 } from "./sidebarRowLayout";
 import { ActivityShimmerOverlay } from "../chat/TimelineRowParts";
 import { observeVisibleAnimation } from "~/lib/visibleAnimation";
-import { useThreadHasUnsentDraft } from "../../composerDraftStore";
+import { useThreadDraftPrompt, useThreadHasUnsentDraft } from "../../composerDraftStore";
 import { ThreadDetailsIssueRows } from "../chat/ThreadDetailsIssueRows";
 import { IssueGlyph, issueStatePresentation } from "../issue/issuePresentation";
 import { useThreadIntentPrefetch } from "./useThreadIntentPrefetch";
 import { WAITING_ON_YOU_LABELS } from "../needsYouCount";
+import { ReadAloudThreadIndicator } from "./ReadAloudThreadIndicator";
+import { threadRowPreview } from "./threadGroups";
 
 // The fields thread rows show. Provider status pushes refresh `checkedAt`,
 // status and auth on every provider; leaving those out keeps each
@@ -860,6 +862,12 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   const terminalStatus = terminalStatusFromRunningIds(runningTerminalIds, messages);
   const terminalProcessCount = runningTerminalIds.length;
   const hasUnsentDraft = useThreadHasUnsentDraft(props.isRouteThread ? null : threadRef);
+  const draftPrompt = useThreadDraftPrompt(threadRef);
+  // Personal build: with the preview line placed, the status reads at its start ("Merge ready:
+  // PR #40…") instead of in the time's corner.
+  const showsPreviewLine = (["top", "middle", "bottom"] as const).some((line) =>
+    props.layout[line].some((token) => token.id === "preview"),
+  );
   const handleDiscardDraftClick = (event: ReactMouseEvent) => {
     event.preventDefault();
     event.stopPropagation();
@@ -969,13 +977,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                         icon: "woke" as const,
                         className: "text-warning-foreground",
                       }
-                    : isUnread
-                      ? {
-                          label: gt({ context: "thread status" })`Done`,
-                          icon: "done" as const,
-                          className: "text-success-foreground",
-                        }
-                      : null;
+                    : // Personal build: unread is a dot and a bold title, not a Done status.
+                      null;
   // Personal build: a chat an agent marked Needs you says what for (Merge ready, Review…).
   const agentMarkStatus = thread.waitingOnYou
     ? {
@@ -996,8 +999,22 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           icon: "connection" as const,
           className: "text-muted-foreground",
         }
-      : (runStatus ?? agentMarkStatus);
+      : // The mark says why it needs you; Woke and Waiting would bury that.
+        agentMarkStatus &&
+          (runStatus === null || runStatus.icon === "woke" || runStatus.icon === "waiting")
+        ? agentMarkStatus
+        : (runStatus ?? agentMarkStatus);
   const isWokeStatus = topStatus?.icon === "woke";
+  // Personal build: the gray line under the title, and unread as a dot by the time.
+  const previewText = threadRowPreview({
+    thread,
+    status,
+    draftPrompt: hasUnsentDraft ? draftPrompt : null,
+  });
+  const unreadDot =
+    isUnread || isWoke ? (
+      <span aria-hidden className="mr-1.5 inline-block size-2 shrink-0 rounded-full bg-primary" />
+    ) : null;
 
   const branchMismatch = resolveLocalCheckoutBranchMismatch({
     effectiveEnvMode: thread.worktreePath === null ? "local" : "worktree",
@@ -1264,7 +1281,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       className={cn(
         "min-w-0 text-start text-sm transition-opacity motion-reduce:transition-none",
         sidebarRowItemFlexClassName({ id: "title", form: null, key: "title" }, titleStretches),
-        shouldRecede ? "font-normal" : "font-medium",
+        // Personal build: like Slack and Gmail, only unread chats read bold.
+        isUnread || isWoke ? "font-semibold" : "font-normal",
         isRegeneratingTitle
           ? "relative truncate text-muted-foreground"
           : variant !== "slim"
@@ -1379,25 +1397,26 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       onThreadActivate={onThreadActivate}
     />
   );
-  const draftIndicator = hasUnsentDraft ? (
-    <SharedTooltipTrigger
-      render={
-        <span
-          role="img"
-          aria-label={gt`Unsent draft`}
-          data-testid={`sidebar-draft-indicator-${thread.id}`}
-          className="inline-flex shrink-0 items-center"
-        />
-      }
-      label={
-        <>
-          <T>Unsent draft</T>
-        </>
-      }
-    >
-      <SquarePenIcon aria-hidden className={draftPenClassName} />
-    </SharedTooltipTrigger>
-  ) : null;
+  const draftIndicator =
+    hasUnsentDraft && !showsPreviewLine ? (
+      <SharedTooltipTrigger
+        render={
+          <span
+            role="img"
+            aria-label={gt`Unsent draft`}
+            data-testid={`sidebar-draft-indicator-${thread.id}`}
+            className="inline-flex shrink-0 items-center"
+          />
+        }
+        label={
+          <>
+            <T>Unsent draft</T>
+          </>
+        }
+      >
+        <SquarePenIcon aria-hidden className={draftPenClassName} />
+      </SharedTooltipTrigger>
+    ) : null;
   const showPin =
     props.isPinned && (!sortable?.isDragging || (props.dragOverPinned && props.dropVerb === null));
   const pinIndicator = showPin ? (
@@ -1644,9 +1663,39 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         return (
           // Inline, the status shrinks last rather than spilling, and its icon matches the line's text.
           <span className="min-w-0 shrink-[0.01] truncate text-secondary-label text-xs tabular-nums [&_svg]:size-3.5">
-            {statusNode ?? activityTime}
+            {(showsPreviewLine ? null : statusNode) ?? (
+              <span className="inline-flex items-center">
+                {unreadDot}
+                {activityTime}
+              </span>
+            )}
           </span>
         );
+      case "preview": {
+        const lineStatus = hasUnsentDraft
+          ? {
+              label: gt({ context: "thread status: unsent draft" })`Draft`,
+              className: "text-warning-foreground",
+            }
+          : pendingSync
+            ? { label: gt`Pending`, className: "text-muted-foreground" }
+            : topStatus;
+        if (lineStatus === null && !previewText) return null;
+        return (
+          <span
+            className={cn(
+              "truncate text-sidebar-foreground text-xs",
+              sidebarRowItemFlexClassName(token, titleStretches),
+            )}
+          >
+            {lineStatus ? (
+              <span className={cn("font-medium", lineStatus.className)}>{lineStatus.label}</span>
+            ) : null}
+            {lineStatus && previewText ? ": " : null}
+            {previewText}
+          </span>
+        );
+      }
       case "title":
         return (
           <>
@@ -2095,6 +2144,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               {pinIndicator}
               {hostPressureIcon}
               {renderLine("top", topTokens.slice(leadingTopTokens))}
+              {/* Personal build: shows while this chat is being read aloud. */}
+              <ReadAloudThreadIndicator threadKey={threadKey} />
             </div>
             {sortable?.isDragging ? (
               dragDestination
@@ -2110,7 +2161,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               >
                 <span
                   className={cn(
-                    isWokeStatus && statusInSlot && !pendingSync
+                    isWokeStatus && statusInSlot && !pendingSync && !showsPreviewLine
                       ? "pointer-events-auto"
                       : cn(
                           "pointer-events-none group-has-[:focus-visible]/sidebar-status-slot:absolute group-has-[:focus-visible]/sidebar-status-slot:right-0 group-has-[:focus-visible]/sidebar-status-slot:opacity-0 group-any-hover/sidebar-row:absolute group-any-hover/sidebar-row:right-0 group-any-hover/sidebar-row:opacity-0",
@@ -2122,10 +2173,13 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                     "flex items-center self-center justify-self-end tabular-nums text-secondary-label",
                   )}
                 >
-                  {statusInSlot && statusNode !== null ? (
+                  {statusInSlot && statusNode !== null && !showsPreviewLine ? (
                     statusNode
                   ) : timeInStatusSlot ? (
-                    <RelativeTimeLabel timestamp={resolveThreadActivityTimestamp(thread)} />
+                    <>
+                      {unreadDot}
+                      <RelativeTimeLabel timestamp={resolveThreadActivityTimestamp(thread)} />
+                    </>
                   ) : null}
                 </span>
                 {props.settlementSupported || showSnoozeButton || hasUnsentDraft ? (

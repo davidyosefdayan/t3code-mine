@@ -16,6 +16,7 @@ import {
   GitBranchIcon,
   GripVerticalIcon,
   LaptopIcon,
+  MessageSquareTextIcon,
   PlusIcon,
   ShuffleIcon,
   CpuIcon,
@@ -845,6 +846,7 @@ function PreviewSidebar(props: { layout: SidebarRowLayout }) {
 
 const ITEM_ICONS: Record<Exclude<SidebarRowItemId, "spacer">, typeof TypeIcon> = {
   title: TypeIcon,
+  preview: MessageSquareTextIcon,
   projectIcon: SquareDashedIcon,
   projectName: FolderIcon,
   environment: LaptopIcon,

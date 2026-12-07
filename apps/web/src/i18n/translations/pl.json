@@ -3302,6 +3302,7 @@
   "86dc00963b0c0848": "Skopiowano link do pull requesta",
   "b081c01918943e5b": "Nie udało się skopiować linku do pull requesta",
   "54c7a415088f5c81": "Tytuł wątku",
+  "53a8a435299b5687": "Status and message",
   "cfa883244b228f98": "Ikona projektu",
   "146f0153eea600a0": "Nazwa projektu",
   "276c164b589875ce": "Środowisko",
@@ -22870,7 +22871,6 @@
   "4e2cda7e59c8b279": "Ograniczone",
   "f2c2d92538d121a6": "Niepowodzenie",
   "615d2fdc0a93bb24": "Obudzony",
-  "3289313a9cc92802": "Gotowe",
   "915c92ecde05b381": "Oczekujące",
   "231c9f85d96ddef0": ["Zgłoszenie ", ["key"], ": ", ["title"], ", ", ["state"]],
   "aa39617918698ec0": [
@@ -22899,6 +22899,7 @@
     ]
   ],
   "4eee0e126aaba815": "Ukryj powiadomienie o obudzeniu",
+  "99e9168b9c4405ca": "Draft",
   "2e39e8c8279662d7": "Obudź wątek teraz",
   "afdf70095e53091c": "Dismiss from Needs you",
   "a8f30f631e2b010e": "Oczekiwanie na synchronizację ze swoim środowiskiem",

@@ -6,6 +6,8 @@ export type SidebarRowLine = (typeof SIDEBAR_ROW_LINES)[number];
 // Ids are stored in client settings, so never rename one.
 export const SIDEBAR_ROW_ITEMS = [
   { id: "title", label: msg("Thread title") },
+  // Personal build: the line under the title: the status, then what it is about or the latest reply.
+  { id: "preview", label: msg("Status and message") },
   { id: "projectIcon", label: msg("Project icon") },
   { id: "projectName", label: msg("Project name") },
   { id: "environment", label: msg("Environment") },
@@ -76,19 +78,23 @@ type DefaultStoredLayout = Readonly<Record<SidebarRowLine, ReadonlyArray<string>
 // Stored as "id" or "id:form". Spacers may repeat; every other item appears once.
 // The card as it looked before rows could be arranged, so nobody's sidebar changes until they edit
 // it. Running subagents is new; it only shows while a thread runs some.
+// Personal build: title first, then the preview, then the details, like a messages app.
 const DEFAULT_STORED_LAYOUT: DefaultStoredLayout = {
-  top: ["projectIcon", "projectName", "spacer", "time"],
-  middle: ["title"],
+  top: ["title", "spacer", "time"],
+  middle: ["preview"],
   bottom: [
-    "environment:wide",
+    "projectIcon",
+    "projectName",
     "spacer",
     "terminals",
     "subagents",
     "pullRequest",
     "issues",
+    "environment:compact",
     "agents",
   ],
   hidden: ["branch:wide"],
+  keep: ["middle", "bottom"],
 };
 
 const ITEM_IDS = new Set<string>(SIDEBAR_ROW_ITEMS.map((item) => item.id));
@@ -108,7 +114,7 @@ export const MOBILE_DEFAULT_STORED_LAYOUT: DefaultStoredLayout = {
   top: ["projectIcon", "title:wrap", "time"],
   middle: [],
   bottom: ["environment:wide", "spacer", "pullRequest", "agents"],
-  hidden: ["projectName", "branch:wide", "terminals", "subagents", "issues"],
+  hidden: ["projectName", "branch:wide", "terminals", "subagents", "issues", "preview"],
   keep: ["middle", "bottom"],
 };
 

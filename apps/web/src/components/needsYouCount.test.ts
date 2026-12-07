@@ -9,7 +9,7 @@ import {
   threadWaitingOnYou,
   yourTurnSince,
 } from "./needsYouCount";
-import { resolveThreadRowLine, sidebarThreadState } from "./sidebar/threadGroups";
+import { sidebarThreadState, threadRowPreview } from "./sidebar/threadGroups";
 
 // Personal build: the sidebar's Needs you and unread rules, and the Dock badge count.
 
@@ -150,18 +150,9 @@ describe("threadWaitingOnYou", () => {
       runtime: runtime("running"),
     });
     expect(sidebarThreadState(thread)).toBe("waiting-on-you");
-    const line = resolveThreadRowLine({
-      thread,
-      status: "working",
-      topStatus: { label: "Working", icon: "working", className: "" },
-      hasUnsentDraft: false,
-      draftPrompt: "",
-      fallback: [],
-    });
-    expect(line).toMatchObject({
-      status: { label: "Merge ready" },
-      details: "PR #1058 is ready to merge",
-    });
+    expect(threadRowPreview({ thread, status: "working", draftPrompt: null })).toBe(
+      "PR #1058 is ready to merge",
+    );
   });
 });
 

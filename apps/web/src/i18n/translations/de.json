@@ -2669,6 +2669,7 @@
   "86dc00963b0c0848": "PR-Link kopiert",
   "b081c01918943e5b": "PR-Link konnte nicht kopiert werden",
   "54c7a415088f5c81": "Thread-Titel",
+  "53a8a435299b5687": "Status and message",
   "cfa883244b228f98": "Projektsymbol",
   "146f0153eea600a0": "Projektname",
   "276c164b589875ce": "Umgebung",
@@ -21382,7 +21383,6 @@
   "4e2cda7e59c8b279": "Limitiert",
   "f2c2d92538d121a6": "Fehlgeschlagen",
   "615d2fdc0a93bb24": "Aufgeweckt",
-  "3289313a9cc92802": "Fertig",
   "915c92ecde05b381": "Ausstehend",
   "231c9f85d96ddef0": ["Issue ", ["key"], ": ", ["title"], ", ", ["state"]],
   "aa39617918698ec0": [
@@ -21407,6 +21407,7 @@
     ]
   ],
   "4eee0e126aaba815": "Aufgeweckt-Hinweis schließen",
+  "99e9168b9c4405ca": "Draft",
   "2e39e8c8279662d7": "Thread jetzt aufwecken",
   "afdf70095e53091c": "Dismiss from Needs you",
   "a8f30f631e2b010e": "Wartet auf die Synchronisierung mit seiner Umgebung",

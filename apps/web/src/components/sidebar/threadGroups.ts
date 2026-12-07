@@ -1,5 +1,5 @@
 // Personal build: the thread list's groups (Needs you, Pinned, Open,
-// Working, Snoozed, Settled) and what each row's second line says. Sidebar.tsx
+// Working, Snoozed, Settled) and each row's preview line. Sidebar.tsx
 // keeps upstream's partition and calls into these.
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
@@ -11,7 +11,7 @@ import { useLocalStorage } from "../../hooks/useLocalStorage";
 import type { SidebarThreadSummary } from "../../types";
 import { liveWorkLine } from "../liveWorkLine";
 import { sidebarMessagePreview } from "../messagePreview";
-import { threadWaitingOnYou, WAITING_ON_YOU_LABELS } from "../needsYouCount";
+import { threadWaitingOnYou } from "../needsYouCount";
 import {
   isThreadWorking as isSidebarThreadWorking,
   sortWorkingThreadsBySend,
@@ -133,65 +133,23 @@ export function sortWorkingByLastSend<T extends EnvironmentThreadShell>(
   return sortWorkingThreadsBySend(threads).toReversed();
 }
 
-interface RowStatus {
-  readonly label: string;
-  readonly icon: string;
-  readonly className: string;
-}
-
-/** A row's gray second line: its status in color, then the latest reply.
-    Unsent text outranks the status. A chat waiting on you says what for, in
-    the agent's words; a failed chat says why; a working one says what it's
-    doing now, since its last reply is stale. */
-export function resolveThreadRowLine(input: {
+/** The row's gray preview line. Unsent text first, then what a Needs you mark
+    is for, why a run failed, what a working chat is doing now, else the latest
+    reply. */
+export function threadRowPreview(input: {
   readonly thread: SidebarThreadSummary;
   readonly status: ThreadListStatus;
-  readonly topStatus: RowStatus | null;
-  readonly hasUnsentDraft: boolean;
-  readonly draftPrompt: string;
-  readonly fallback: readonly (string | null | undefined)[];
-}): { readonly status: RowStatus | null; readonly details: string } {
-  const { thread, topStatus, hasUnsentDraft } = input;
-  // Approvals, questions, and guest requests keep their own labels below.
-  const agentWaiting = thread.waitingOnYou ?? null;
-  const lineStatus: RowStatus | null = hasUnsentDraft
-    ? { label: "Draft", icon: "draft", className: "text-warning-foreground" }
-    : topStatus?.icon === "approval" ||
-        topStatus?.icon === "input" ||
-        topStatus?.icon === "request" ||
-        agentWaiting === null
-      ? topStatus?.icon === "done" || topStatus?.icon === "working" || topStatus === null
-        ? null
-        : {
-            ...topStatus,
-            label:
-              topStatus.icon === "approval"
-                ? "Asks for approval"
-                : topStatus.icon === "input"
-                  ? "Needs your input"
-                  : topStatus.label,
-          }
-      : {
-          label: WAITING_ON_YOU_LABELS[agentWaiting.kind],
-          icon: "waiting-on-you",
-          className: "text-warning-foreground",
-        };
-  const draftPreview = hasUnsentDraft
-    ? sidebarMessagePreview(
-        replaceComposerContextReferences(input.draftPrompt, (occurrence) => occurrence.label),
-      )
-    : null;
-  const failurePreview =
-    !hasUnsentDraft && lineStatus?.icon === "failed"
-      ? sidebarMessagePreview(thread.runtime?.lastError)
-      : null;
-  const workingDetails = input.status === "working" ? liveWorkLine(thread) : null;
-  const details =
-    draftPreview ??
-    (lineStatus?.icon === "waiting-on-you" ? agentWaiting?.reason : null) ??
-    failurePreview ??
-    workingDetails ??
-    sidebarMessagePreview(thread.latestVisibleMessage?.text) ??
-    input.fallback.filter((part): part is string => Boolean(part)).join(" · ");
-  return { status: lineStatus, details };
+  readonly draftPrompt: string | null;
+}): string | null {
+  const { thread, status, draftPrompt } = input;
+  if (draftPrompt) {
+    const draft = sidebarMessagePreview(
+      replaceComposerContextReferences(draftPrompt, (occurrence) => occurrence.label),
+    );
+    if (draft) return draft;
+  }
+  if (thread.waitingOnYou?.reason) return thread.waitingOnYou.reason;
+  const failure = status === "failed" ? sidebarMessagePreview(thread.runtime?.lastError) : null;
+  const working = status === "working" ? liveWorkLine(thread) : null;
+  return failure || working || sidebarMessagePreview(thread.latestVisibleMessage?.text);
 }
