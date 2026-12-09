@@ -161,7 +161,7 @@ import { useThreadDraftPrompt, useThreadHasUnsentDraft } from "../../composerDra
 import { ThreadDetailsIssueRows } from "../chat/ThreadDetailsIssueRows";
 import { IssueGlyph, issueStatePresentation } from "../issue/issuePresentation";
 import { useThreadIntentPrefetch } from "./useThreadIntentPrefetch";
-import { WAITING_ON_YOU_LABELS } from "../needsYouCount";
+import { threadWaitingOnYou, WAITING_ON_YOU_LABELS } from "../needsYouCount";
 import { ReadAloudThreadIndicator } from "./ReadAloudThreadIndicator";
 import { threadRowPreview } from "./threadGroups";
 import { activeSurfaceClassName, selectedSurfaceClassName } from "./ThreadRowParts";
@@ -917,13 +917,16 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     wokeAtDate !== null &&
     (lastVisitedDate === null || lastVisitedDate < wokeAtDate) &&
     thread.settledOverride !== "settled";
-  const shouldRecede = shouldRecedeThreadListRow({
-    status,
-    isUnread,
-    isWoke,
-    isActive: props.isActive,
-    isSelected,
-  });
+  // Personal build: a chat that needs you never fades, read or still finishing its turn.
+  const shouldRecede =
+    threadWaitingOnYou(thread) === null &&
+    shouldRecedeThreadListRow({
+      status,
+      isUnread,
+      isWoke,
+      isActive: props.isActive,
+      isSelected,
+    });
   const runStatus =
     status === "preparing" || status === "working"
       ? {
@@ -985,7 +988,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     ? {
         label: WAITING_ON_YOU_LABELS[thread.waitingOnYou.kind],
         icon: "request" as const,
-        className: "text-warning-foreground",
+        // Merge ready is good news one click away; every other reason is amber.
+        className:
+          thread.waitingOnYou.kind === "merge" ? "text-success-foreground" : "text-warning-foreground",
       }
     : null;
   const topStatus =
@@ -1000,9 +1005,12 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           icon: "connection" as const,
           className: "text-muted-foreground",
         }
-      : // The mark says why it needs you; Woke and Waiting would bury that.
+      : // The mark says why it needs you; Working, Woke and Waiting would bury that.
         agentMarkStatus &&
-          (runStatus === null || runStatus.icon === "woke" || runStatus.icon === "waiting")
+          (runStatus === null ||
+            runStatus.icon === "working" ||
+            runStatus.icon === "woke" ||
+            runStatus.icon === "waiting")
         ? agentMarkStatus
         : (runStatus ?? agentMarkStatus);
   const isWokeStatus = topStatus?.icon === "woke";
@@ -1202,9 +1210,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       ? cn(activeSurfaceClassName, "text-sidebar-foreground")
       : isSelected || props.sweepAction !== null
         ? cn(selectedSurfaceClassName, "text-sidebar-foreground")
-        : hasUnsentDraft
-          ? cn(draftSurfaceClassName, "text-sidebar-foreground")
-          : shouldRecede
+        : // Personal build: a draft shows only as its "Draft:" line, without a tinted card.
+          shouldRecede
             ? "text-sidebar-muted-foreground/75 hover:bg-sidebar-row-hover hover:text-sidebar-foreground"
             : "bg-transparent text-sidebar-foreground hover:bg-sidebar-row-hover",
     shouldRecede &&
@@ -1677,7 +1684,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         const lineStatus = hasUnsentDraft
           ? {
               label: gt({ context: "thread status: unsent draft" })`Draft`,
-              className: "text-warning-foreground",
+              // Personal build: your own unsent words, not something asking for you.
+              className: "text-muted-foreground",
             }
           : pendingSync
             ? { label: gt`Pending`, className: "text-muted-foreground" }

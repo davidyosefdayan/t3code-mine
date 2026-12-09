@@ -4,6 +4,7 @@
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { resolveThreadActivityTimestamp } from "@t3tools/client-runtime/state/thread-sort";
+import { collectAssistantCitations } from "@t3tools/shared/assistantCitations";
 import { replaceComposerContextReferences } from "@t3tools/shared/composerContextReferences";
 import * as Schema from "effect/Schema";
 
@@ -144,7 +145,9 @@ export function threadRowPreview(input: {
   const { thread, status, draftPrompt } = input;
   if (draftPrompt) {
     const draft = sidebarMessagePreview(
-      replaceComposerContextReferences(draftPrompt, (occurrence) => occurrence.label),
+      draftWithQuotesAsWords(
+        replaceComposerContextReferences(draftPrompt, (occurrence) => occurrence.label),
+      ),
     );
     if (draft) return draft;
   }
@@ -152,4 +155,16 @@ export function threadRowPreview(input: {
   const failure = status === "failed" ? sidebarMessagePreview(thread.runtime?.lastError) : null;
   const working = status === "working" ? liveWorkLine(thread) : null;
   return failure || working || sidebarMessagePreview(thread.latestVisibleMessage?.text);
+}
+
+/** A cited answer reads as what you wrote about it, or the quote itself, not "Assistant quote". */
+function draftWithQuotesAsWords(prompt: string): string {
+  let result = "";
+  let cursor = 0;
+  for (const { citation, start, end } of collectAssistantCitations(prompt)) {
+    const comment = citation.comment?.trim();
+    result += `${prompt.slice(cursor, start)} ${comment || `“${citation.text}”`} `;
+    cursor = end;
+  }
+  return result + prompt.slice(cursor);
 }
