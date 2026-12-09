@@ -1018,7 +1018,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   const previewText = threadRowPreview({
     thread,
     status,
-    draftPrompt: hasUnsentDraft ? draftPrompt : null,
+    // Personal build: a draft never hides what the chat is doing (working, needs you…).
+    draftPrompt: hasUnsentDraft && topStatus === null ? draftPrompt : null,
   });
   const unreadDot =
     isUnread || isWoke ? (
@@ -1681,15 +1682,16 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           </span>
         );
       case "preview": {
-        const lineStatus = hasUnsentDraft
-          ? {
-              label: gt({ context: "thread status: unsent draft" })`Draft`,
-              // Personal build: your own unsent words, not something asking for you.
-              className: "text-muted-foreground",
-            }
-          : pendingSync
-            ? { label: gt`Pending`, className: "text-muted-foreground" }
-            : topStatus;
+        const lineStatus = pendingSync
+          ? { label: gt`Pending`, className: "text-muted-foreground" }
+          : (topStatus ??
+            (hasUnsentDraft
+              ? {
+                  label: gt({ context: "thread status: unsent draft" })`Draft`,
+                  // Personal build: your own unsent words, not something asking for you.
+                  className: "text-muted-foreground",
+                }
+              : null));
         if (lineStatus === null && !previewText) return null;
         return (
           <span
