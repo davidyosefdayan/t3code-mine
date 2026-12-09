@@ -15,7 +15,10 @@ import { parseScopedThreadKey, scopedThreadKey } from "@t3tools/client-runtime/e
 import type { ScopedThreadRef } from "@t3tools/contracts";
 
 import {
+  forgetSavedReadAloudPlace,
   pauseReadAloud,
+  resumeSavedReadAloudPlace,
+  useSavedReadAloudPlace,
   resumeReadAloud,
   isReadAloudWordInView,
   revealReadAloud,
@@ -250,11 +253,37 @@ function JumpToReading({ word, onJump }: { word: number; onJump: () => Promise<v
   );
 }
 
+/** This chat's reading, left off when another chat started reading. */
+function SavedPlaceBar({ threadKey }: { threadKey: string }) {
+  return (
+    <ComposerBanner.Attachment>
+      <ComposerBanner.Root data-read-aloud-player="true">
+        <div className="flex min-w-0 items-center gap-0.5 *:shrink-0">
+          <Control label="Continue listening" onClick={() => resumeSavedReadAloudPlace(threadKey)}>
+            <PlayIcon className="fill-current" />
+          </Control>
+          <span className="min-w-0 flex-1 shrink! truncate px-2 text-muted-foreground">
+            Continue listening where you left off
+          </span>
+          <Control label="Forget place" onClick={() => forgetSavedReadAloudPlace(threadKey)}>
+            <XIcon />
+          </Control>
+        </div>
+      </ComposerBanner.Root>
+    </ComposerBanner.Attachment>
+  );
+}
+
 export function ReadAloudPlayerBar({ routeThreadRef }: { routeThreadRef: ScopedThreadRef }) {
   const state = useReadAloudState();
   const progress = useReadAloudProgress();
   const [, saveSpeed] = useReadAloudSpeed();
   const router = useRouter();
+  const routeThreadKey = scopedThreadKey(routeThreadRef);
+  const savedPlace = useSavedReadAloudPlace(routeThreadKey);
+  if (savedPlace && (state.status === "idle" || state.threadKey !== routeThreadKey)) {
+    return <SavedPlaceBar threadKey={routeThreadKey} />;
+  }
   if (state.status === "idle" || !progress) return null;
 
   const atEnd = chunkAtWord(progress, progress.word) >= progress.chunks.length - 1;

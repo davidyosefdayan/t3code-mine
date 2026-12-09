@@ -73,6 +73,7 @@ type Clip = {
 type Session = {
   readonly key: string;
   readonly threadKey: string;
+  readonly markdown: string;
   readonly chunks: readonly string[];
   /** Index of each chunk's first word among all spoken words. */
   readonly chunkWordOffsets: readonly number[];
@@ -100,6 +101,49 @@ let requestCounter = 0;
 let releaseTimer: ReturnType<typeof setTimeout> | null = null;
 let progress: ReadAloudProgress | null = null;
 const progressListeners = new Set<() => void>();
+
+/** Where reading stopped in a chat when another chat started reading, by thread key.
+ * One reading plays at a time; going back to a chat picks up from here. */
+export type SavedReadAloudPlace = {
+  readonly key: string;
+  readonly threadKey: string;
+  readonly markdown: string;
+  readonly word: number;
+};
+let savedPlaces: ReadonlyMap<string, SavedReadAloudPlace> = new Map();
+const savedPlaceListeners = new Set<() => void>();
+
+function setSavedPlaces(next: ReadonlyMap<string, SavedReadAloudPlace>) {
+  savedPlaces = next;
+  for (const listener of savedPlaceListeners) listener();
+}
+
+function subscribeSavedPlaces(listener: () => void) {
+  savedPlaceListeners.add(listener);
+  return () => savedPlaceListeners.delete(listener);
+}
+
+/** The place reading left off in chat `threadKey`, while another chat is (or was) reading. */
+export function useSavedReadAloudPlace(threadKey: string): SavedReadAloudPlace | null {
+  return useSyncExternalStore(
+    subscribeSavedPlaces,
+    () => savedPlaces.get(threadKey) ?? null,
+    () => savedPlaces.get(threadKey) ?? null,
+  );
+}
+
+export function forgetSavedReadAloudPlace(threadKey: string) {
+  if (!savedPlaces.has(threadKey)) return;
+  const next = new Map(savedPlaces);
+  next.delete(threadKey);
+  setSavedPlaces(next);
+}
+
+/** Picks up reading in chat `threadKey` where it left off. */
+export function resumeSavedReadAloudPlace(threadKey: string) {
+  const place = savedPlaces.get(threadKey);
+  if (place) startReadAloud(place.key, place.threadKey, place.markdown);
+}
 
 function setState(next: ReadAloudState) {
   state = next;
@@ -414,6 +458,22 @@ export function startReadAloud(
   markdown: string,
   from?: { readonly node: Node; readonly offset: number },
 ) {
+  const previous = session;
+  const saved = savedPlaces.get(threadKey);
+  if (previous || saved) {
+    const next = new Map(savedPlaces);
+    next.delete(threadKey);
+    // Another chat starting keeps this one's place for when you come back to it.
+    if (previous && previous.threadKey !== threadKey) {
+      next.set(previous.threadKey, {
+        key: previous.key,
+        threadKey: previous.threadKey,
+        markdown: previous.markdown,
+        word: previous.word,
+      });
+    }
+    setSavedPlaces(next);
+  }
   stopReadAloud();
   const chunks = speakableChunks(markdown);
   if (chunks.length === 0) {
@@ -436,6 +496,7 @@ export function startReadAloud(
   const current: Session = {
     key,
     threadKey,
+    markdown,
     chunks,
     chunkWordOffsets,
     totalWords: offset,
@@ -459,7 +520,11 @@ export function startReadAloud(
     stop: stopReadAloud,
   });
   setState({ status: "loading", ...activeState(current) });
-  const word = from ? current.highlighter.spokenWordAt(from.node, from.offset) : null;
+  const word = from
+    ? current.highlighter.spokenWordAt(from.node, from.offset)
+    : saved?.key === key && saved.word > 0
+      ? saved.word
+      : null;
   if (word !== null) {
     seekTo(current, word);
     return;
