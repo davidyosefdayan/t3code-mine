@@ -2,32 +2,12 @@ import { ImageIcon, PipetteIcon } from "lucide-react";
 import { type DragEvent, useRef, useState } from "react";
 
 import { MAX_THEME_BACKDROP_LENGTH } from "../../themePalette";
-import { type PhotoThemeSeed, photoThemeSeed } from "../../themePhotoColors";
+import { type PhotoThemeSeed, photoSeedOf, sampleSeed } from "../../themePhotoColors";
 import { Button } from "../ui/button";
 
 // Personal build: the theme editor's photo, which the stock editor lacks.
 
 const PHOTO_MAX_SIDE = 1600;
-const SAMPLE_SIDE = 48;
-
-function sampleSeed(source: CanvasImageSource): PhotoThemeSeed | null {
-  const sample = document.createElement("canvas");
-  sample.width = SAMPLE_SIDE;
-  sample.height = SAMPLE_SIDE;
-  const context = sample.getContext("2d");
-  if (!context) return null;
-  context.drawImage(source, 0, 0, SAMPLE_SIDE, SAMPLE_SIDE);
-  return photoThemeSeed(context.getImageData(0, 0, SAMPLE_SIDE, SAMPLE_SIDE).data);
-}
-
-/** The colors of a photo already on the theme, which keeps no sample of its own. */
-async function photoSeedOf(photo: string): Promise<PhotoThemeSeed | null> {
-  // An image, not fetch: the desktop app's content policy blocks fetching data URLs.
-  const image = new Image();
-  image.src = photo;
-  await image.decode();
-  return sampleSeed(image);
-}
 
 // Scales the photo down to a JPEG that fits the theme's size limit, and samples its colors.
 async function readPhoto(file: File): Promise<{ photo: string; seed: PhotoThemeSeed | null }> {

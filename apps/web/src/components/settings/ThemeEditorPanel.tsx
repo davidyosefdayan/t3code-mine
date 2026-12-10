@@ -38,7 +38,7 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { ThemeCssEditor } from "./ThemeCssEditor";
 import { getThemeRoleLabel, ThemeColorField, ThemeColorPicker } from "./ThemeColorPicker";
 import { ThemePhotoField } from "./ThemeEditorExtras";
-import type { PhotoThemeSeed } from "../../themePhotoColors";
+import { type PhotoThemeSeed, photoColorsFor } from "../../themePhotoColors";
 import {
   buildMineThemeColors,
   counterpartSeed,
@@ -428,14 +428,15 @@ export function ThemeEditorPanel({
       setName(editingTheme?.label ?? seedName ?? "");
       setBackdrop(editingTheme?.backdrop);
       setActiveAppearance(nextAppearance);
+      // Create theme only borrows the current theme's colors as a start; editing or duplicating
+      // keeps a theme's colors, which may be imported or tuned by hand.
+      const keepsColors = editingTheme !== null || Boolean(seedName);
       // Open unmanaged themes in advanced mode to preserve imported or hand-tuned colors.
-      setIsAdvanced(sourceTheme !== null && sourceTheme.managed !== true);
-      // An existing theme's sides may be tuned by hand, so editing one never rewrites the other.
-      setSeparateAppearances(sourceTheme !== null);
-      // An existing theme's sides may be tuned by hand, so editing one never rewrites the other.
-      setSeparateAppearances(sourceTheme !== null);
+      setIsAdvanced(keepsColors && sourceTheme?.managed !== true);
+      // A kept theme's sides may be tuned by hand, so editing one never rewrites the other.
+      setSeparateAppearances(keepsColors);
       setSimpleColorsDirtyByAppearance({ light: false, dark: false });
-      setShouldRegenerateGuidedColors(sourceTheme !== null && sourceTheme.managed !== true);
+      setShouldRegenerateGuidedColors(keepsColors && sourceTheme?.managed !== true);
       setColorsByAppearance(nextColors);
       setCss(sourceTheme?.css ?? "");
       setCssOpen(Boolean(sourceTheme?.css));
@@ -812,16 +813,7 @@ export function ThemeEditorPanel({
     setColorsByAppearance((current) => {
       const next = { ...current };
       for (const appearance of sides) {
-        const picked = counterpartSeed({ rail: seed.rail, accent: seed.accent }, appearance);
-        next[appearance] = buildMineThemeColors(
-          {
-            ...mineThemeSeedOf(current[appearance], appearance),
-            chip: undefined,
-            rail: picked.rail,
-            accent: picked.accent,
-          },
-          appearance,
-        );
+        next[appearance] = photoColorsFor(current[appearance], appearance, seed);
       }
       return next;
     });

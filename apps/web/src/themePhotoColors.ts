@@ -1,6 +1,16 @@
 import "culori/css";
 import { clampRgb, converter, formatHex } from "culori/fn";
 
+import { buildMineThemeColors, counterpartSeed, mineThemeSeedOf } from "./mineThemes";
+import {
+  getCustomThemes,
+  getThemeColorsForMode,
+  getThemeModes,
+  type ThemeAppearance,
+  type ThemeColors,
+  updateCustomTheme,
+} from "./themePalette";
+
 // Personal build: a photo theme's rail and accent, read from its photo the way the
 // built-in photo themes' colors were picked: the rail in the photo's main tone, the
 // accent in its most vivid color.
@@ -80,4 +90,78 @@ export function photoThemeSeed(pixels: Uint8ClampedArray): PhotoThemeSeed | null
     clampRgb(toRgb({ mode: "oklch", l, c: Math.max(c, MIN_ACCENT_CHROMA), h })),
   );
   return { rail, accent: accent ?? rail };
+}
+
+const SAMPLE_SIDE = 48;
+
+export function sampleSeed(source: CanvasImageSource): PhotoThemeSeed | null {
+  const sample = document.createElement("canvas");
+  sample.width = SAMPLE_SIDE;
+  sample.height = SAMPLE_SIDE;
+  const context = sample.getContext("2d");
+  if (!context) return null;
+  context.drawImage(source, 0, 0, SAMPLE_SIDE, SAMPLE_SIDE);
+  return photoThemeSeed(context.getImageData(0, 0, SAMPLE_SIDE, SAMPLE_SIDE).data);
+}
+
+/** The colors of a photo already on a theme, which keeps no sample of its own. */
+export async function photoSeedOf(photo: string): Promise<PhotoThemeSeed | null> {
+  // An image, not fetch: the desktop app's content policy blocks fetching data URLs.
+  const image = new Image();
+  image.src = photo;
+  await image.decode();
+  return sampleSeed(image);
+}
+
+/** One side of a theme recolored from its photo: the photo's rail and accent, the rest kept. */
+export function photoColorsFor(
+  colors: ThemeColors,
+  appearance: ThemeAppearance,
+  seed: PhotoThemeSeed,
+): ThemeColors {
+  const picked = counterpartSeed({ rail: seed.rail, accent: seed.accent }, appearance);
+  return buildMineThemeColors(
+    {
+      ...mineThemeSeedOf(colors, appearance),
+      chip: undefined,
+      rail: picked.rail,
+      accent: picked.accent,
+    },
+    appearance,
+  );
+}
+
+const RECOLORED_KEY = "t3code:themes:photo-colors-fixed:v1";
+
+/**
+ * Once per device: "Create theme" used to keep the starting theme's colors on the side not
+ * shown when "Use its colors" was pressed, so every photo theme made then shared one light side.
+ */
+export async function recolorPhotoThemesOnce(): Promise<boolean> {
+  if (typeof window === "undefined" || window.localStorage.getItem(RECOLORED_KEY) !== null) {
+    return false;
+  }
+  let changed = false;
+  for (const theme of getCustomThemes()) {
+    if (!theme.backdrop) continue;
+    const seed = await photoSeedOf(theme.backdrop).catch(() => null);
+    if (!seed) continue;
+    const variants: Partial<Record<ThemeAppearance, ThemeColors>> = {};
+    for (const mode of getThemeModes(theme)) {
+      if (mode === theme.appearance) continue;
+      variants[mode] = photoColorsFor(
+        getThemeColorsForMode(theme, mode) ?? theme.colors,
+        mode,
+        seed,
+      );
+    }
+    updateCustomTheme({
+      ...theme,
+      colors: photoColorsFor(theme.colors, theme.appearance, seed),
+      ...(Object.keys(variants).length > 0 ? { variants: { ...theme.variants, ...variants } } : {}),
+    });
+    changed = true;
+  }
+  window.localStorage.setItem(RECOLORED_KEY, "1");
+  return changed;
 }

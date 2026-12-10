@@ -41,6 +41,7 @@ import { useThemeEditorStore } from "./themeEditorStore";
 import {
   STANDARD_THEME_CARDS,
   getThemeCardDefinition,
+  ThemeCardIcon,
   ThemePreviewCircles,
   ThemePreviewCircle,
   type ThemeCardDefinition,
@@ -307,10 +308,9 @@ function ThemeLibraryCard({
                 </div>
               ) : icon ? (
                 <div className="flex h-20 items-center justify-center">
-                  <img
+                  <ThemeCardIcon
                     src={icon}
-                    alt=""
-                    draggable={false}
+                    isPhoto={theme.iconIsPhoto}
                     className="size-14 rounded-xl object-cover drop-shadow-sm"
                   />
                 </div>

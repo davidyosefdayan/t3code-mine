@@ -35,6 +35,8 @@ export type ThemeCardDefinition = {
   /** Personal build: a theme with an icon or photo shows it instead of the color circles. */
   icon?: string;
   iconDark?: string;
+  /** The icon is the theme's raw photo, so it is drawn in the app icon's shape with the T3 mark. */
+  iconIsPhoto?: true;
 };
 export type ThemeMode = ThemeAppearance | "system";
 export type ThemeCardPreviewColors = ThemeCardPreview["colors"];
@@ -82,7 +84,11 @@ export function getThemeCardDefinition(theme: ThemeDefinition): ThemeCardDefinit
   return {
     id: theme.id,
     label: theme.label,
-    ...((theme.icon ?? theme.backdrop) ? { icon: theme.icon ?? theme.backdrop } : {}),
+    ...(theme.icon
+      ? { icon: theme.icon }
+      : theme.backdrop
+        ? { icon: theme.backdrop, iconIsPhoto: true as const }
+        : {}),
     ...(theme.iconDark ? { iconDark: theme.iconDark } : {}),
     previews: getThemeModes(theme).map((mode) => {
       const colors = getThemeColorsForMode(theme, mode) ?? theme.colors;
@@ -100,6 +106,44 @@ export function getThemeCardDefinition(theme: ThemeDefinition): ThemeCardDefinit
       };
     }),
   };
+}
+
+const ICON_MASK = 'url("/theme-icon/mask.png")';
+
+/** A theme's tile: its own icon, or its photo shaped and marked like the built-in T3 icons. */
+export function ThemeCardIcon({
+  src,
+  isPhoto,
+  className,
+}: {
+  src: string;
+  isPhoto?: boolean | undefined;
+  className?: string;
+}) {
+  if (!isPhoto) {
+    return <img src={src} alt="" draggable={false} className={className} />;
+  }
+  return (
+    <span
+      aria-hidden
+      className={cn("relative block bg-cover bg-center", className)}
+      style={{
+        backgroundImage: `linear-gradient(rgb(0 0 0 / 0.18), rgb(0 0 0 / 0.18)), url("${src}")`,
+        maskImage: ICON_MASK,
+        maskSize: "100% 100%",
+        WebkitMaskImage: ICON_MASK,
+        WebkitMaskSize: "100% 100%",
+      }}
+    >
+      <img
+        src="/theme-icon/mark.png"
+        alt=""
+        draggable={false}
+        className="absolute inset-0 size-full"
+        style={{ filter: "drop-shadow(0 0 3px rgb(0 0 0 / 0.45))" }}
+      />
+    </span>
+  );
 }
 
 function getThemePreviewStyle(
