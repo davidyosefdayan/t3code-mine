@@ -3,7 +3,10 @@
 // moving its code out of CommandPalette.tsx.
 import type { PinnedQuickAction } from "@t3tools/contracts/settings";
 import {
+  ArchiveIcon,
   BugIcon,
+  CircleCheckIcon,
+  ClockIcon,
   ChartColumnBigIcon,
   FileSearchIcon,
   FolderGit2Icon,
@@ -12,6 +15,7 @@ import {
   MonitorIcon,
   PaletteIcon,
   PinIcon,
+  PinOffIcon,
   PlugIcon,
   RotateCcwIcon,
   SettingsIcon,
@@ -42,6 +46,7 @@ import { updateClientSettings, useClientSettings } from "./hooks/useSettings";
 import { setTheme } from "./hooks/useTheme";
 import { useThreadRouteTarget } from "./hooks/useThreadRouteTarget";
 import { MINE_THEMES } from "./mineThemes";
+import { getCustomThemes } from "./themePalette";
 import {
   PULL_REQUESTS_PANEL_REF,
   selectActiveRightPanel,
@@ -76,11 +81,20 @@ const ICONS: Record<string, ComponentType<{ className?: string }>> = {
   "action:change-theme": PaletteIcon,
   "action:change-appearance": MonitorIcon,
   "action:theme-editor": PaletteIcon,
+  "thread-action:settle": CircleCheckIcon,
+  "thread-action:unsettle": CircleCheckIcon,
+  "thread-action:pin": PinIcon,
+  "thread-action:unpin": PinOffIcon,
+  "thread-action:snooze": ClockIcon,
+  "thread-action:unsnooze": ClockIcon,
+  "thread-action:archive": ArchiveIcon,
 };
 
-/** A random built-in theme, never the one in use. */
+/** A random built-in or custom theme, never the one in use. */
 export function shuffleTheme(currentTheme: string) {
-  const choices = MINE_THEMES.filter((candidate) => candidate.id !== currentTheme);
+  const choices = [...MINE_THEMES, ...getCustomThemes()].filter(
+    (candidate) => candidate.id !== currentTheme,
+  );
   const next = choices[Math.floor(Math.random() * choices.length)];
   if (next === undefined || setTheme(next.id)) return;
   toastManager.add(
