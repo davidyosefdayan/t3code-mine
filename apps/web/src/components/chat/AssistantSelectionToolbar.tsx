@@ -35,6 +35,7 @@ import { primaryServerKeybindingsAtom } from "~/state/server";
 import { Button } from "../ui/button";
 import { usePortalContainer } from "../ui/portal-container";
 import { BackgroundThreadContext, HiddenThreadContext } from "./backgroundThread";
+import { ReadAloudSelectionButton } from "./ReadAloudSelectionButton";
 
 export function AssistantSelectionToolbar({
   viewport,
@@ -320,6 +321,12 @@ export function AssistantSelectionToolbar({
           {gt`Read from here`}
         </Button>
       ) : null}
+      {/* Personal build: Listen reads the selection with the fork's own voices (readAloud/). */}
+      <ReadAloudSelectionButton
+        messageId={messageId}
+        range={selection.sourceAnchor.range}
+        onDone={dismiss}
+      />
     </div>,
     portalContainer ?? document.body,
   );

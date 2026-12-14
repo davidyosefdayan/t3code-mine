@@ -857,6 +857,15 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   body[data-citation-comment-highlights] ::highlight(t3-assistant-citation-comment) {
     background-color: color-mix(in oklab, var(--primary) 45%, transparent);
   }
+  /* Personal build: Listen marks the sentence being spoken, and the word
+     within it a little more strongly. */
+  ::highlight(read-aloud-sentence) {
+    background-color: color-mix(in oklab, var(--primary) 9%, transparent);
+  }
+  ::highlight(read-aloud-word) {
+    background-color: color-mix(in oklab, var(--primary) 30%, transparent);
+    color: var(--foreground);
+  }
   /* Personal build: read aloud marks the sentence being spoken, and the word
      within it a little more strongly. */
   ::highlight(read-aloud-sentence) {
@@ -3165,19 +3174,21 @@ html[data-theme-id]:not([data-theme-id=""])
   background-color: var(--message-action-foreground);
 }
 
-/* Personal build: hairlines between neighbouring chats, like Messages; a highlighted or
-   hovered row's card meets its neighbours with no line at either edge. */
+/* Personal build: hairlines between neighboring chats, like Messages. Each sits in the
+   list's 1px gap, so a card fills exactly the space between its two lines; a highlighted,
+   hovered, or focused row's card meets its neighbors with no line at either edge. */
 li[data-thread-item] + li[data-thread-item]::before {
   content: "";
   position: absolute;
   inset-inline: 0.875rem;
-  top: 0;
+  top: -1px;
   height: 1px;
   background-color: var(--thread-divider, var(--color-sidebar-border));
   pointer-events: none;
 }
-li[data-thread-item]:is([data-highlighted], :hover)::before,
-li[data-thread-item]:is([data-highlighted], :hover) + li[data-thread-item]::before {
+li[data-thread-item]:is([data-highlighted], :hover, :has(:focus-visible))::before,
+li[data-thread-item]:is([data-highlighted], :hover, :has(:focus-visible))
+  + li[data-thread-item]::before {
   display: none;
 }
 

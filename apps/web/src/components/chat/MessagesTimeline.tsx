@@ -3,6 +3,7 @@ import { readAloudController } from "../../speech/readAloud";
 import { setReadAloudRevealer } from "../../speech/readAloudHighlight";
 import { readAloudSourceAt } from "../../speech/readAloudHighlight";
 import { toastReadAloudError } from "./ReadAloudButton";
+import { useReadAloudReveal } from "~/readAloud/useReadAloudReveal";
 import { T, useGT, useMessages, Var } from "gt-react";
 import type { SideThreadOpenIntent } from "@t3tools/client-runtime/side-thread";
 import type { ThreadRunSummary } from "@t3tools/client-runtime/state/models";
@@ -1006,6 +1007,13 @@ const ConversationTimeline = memo(function ConversationTimeline({
         })
       : null,
     viewport: timelineViewportElement,
+    onManualNavigation: navigateTimeline,
+  });
+  // Personal build: the Listen bar's "show" scrolls here (readAloud/useReadAloudReveal.ts).
+  useReadAloudReveal({
+    rows,
+    listRef,
+    enabled: true,
     onManualNavigation: navigateTimeline,
   });
   const [findListReady, setFindListReady] = useState(false);
@@ -2281,9 +2289,22 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
 // Personal build: a working turn's "Working for" line in the chat-style layout; it folds
 // the live steps under it.
 function ChatWorkTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "chat-work" }> }) {
+  const gt = useGT();
   const ctx = use(TimelineRowCtx);
   const { isCompacting, awaitingUser, isPreparingWorktree, backgroundWorktreeSetup } =
     use(TimelineRowActivityCtx);
+  if (row.duration !== undefined) {
+    return (
+      <ChatWorkLineContent
+        label={row.label}
+        expanded={row.expanded}
+        canExpand
+        timer={row.duration ? <span className="tabular-nums">{row.duration}</span> : null}
+        trailing={null}
+        onToggle={() => ctx.onToggleWorkGroup(row.id, row.id)}
+      />
+    );
+  }
   // Compacting writes no answer, so it reads as a centered event, not the agent's work.
   if ((row.compacting || isCompacting) && !isPreparingWorktree) {
     return (
@@ -2293,9 +2314,9 @@ function ChatWorkTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "chat-
     );
   }
   const label = isPreparingWorktree
-    ? "Setting up worktree…"
+    ? gt`Setting up worktree…`
     : awaitingUser
-      ? "Waiting for you"
+      ? gt`Waiting for you`
       : row.label;
   return (
     <ChatWorkLineContent

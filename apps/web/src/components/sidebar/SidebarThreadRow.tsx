@@ -29,6 +29,7 @@ import {
   formatWorkingDurationLabel,
   resolveThreadProviderStack,
   workingDurationShownMs,
+  threadRuntimeCanArchive,
 } from "@t3tools/client-runtime/state/models";
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { secondTick, toServerClock } from "@t3tools/client-runtime/clock";
@@ -47,23 +48,29 @@ import {
   AlarmClockOffIcon,
   ArrowRightLeftIcon,
   BellOffIcon,
+  MailIcon,
+  MailOpenIcon,
   BotIcon,
   CheckIcon,
   CircleAlertIcon,
   CircleCheckIcon,
   CircleDashedIcon,
   CircleDotDashedIcon,
+  EyeIcon,
   ClockIcon,
   FolderGit2Icon,
   GitBranchIcon,
+  KeyRoundIcon,
   PinIcon,
   PinOffIcon,
+  SplitIcon,
   SquarePenIcon,
   TerminalIcon,
   Undo2Icon,
   UnplugIcon,
   XIcon,
 } from "lucide-react";
+import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
 import {
   memo,
   Fragment,
@@ -127,6 +134,7 @@ import {
   setFileDragActive,
 } from "../Sidebar.logic";
 import { resolveLocalCheckoutBranchMismatch } from "../BranchToolbar.logic";
+import { canMarkLatestRunUnread } from "../threadActionMenu.logic";
 import {
   ThreadLinkedIssueBadgeControl,
   ThreadPullRequestBadgeControl,
@@ -175,6 +183,7 @@ import { useThreadDraftPrompt, useThreadHasUnsentDraft } from "../../composerDra
 import { useThreadIntentPrefetch } from "./useThreadIntentPrefetch";
 import { threadWaitingOnYou, WAITING_ON_YOU_LABELS } from "../needsYouCount";
 import { threadRowPreview } from "./threadGroups";
+import { ReadAloudThreadIndicator } from "./ReadAloudThreadIndicator";
 import { activeSurfaceClassName, selectedSurfaceClassName } from "./ThreadRowParts";
 
 // The fields thread rows show. Provider status pushes refresh `checkedAt`,
@@ -724,6 +733,11 @@ const TOP_STATUS_ICONS = {
   woke: AlarmClockFilledIcon,
   // Personal build: your own unsent words, shown as a status like any other.
   draft: SquarePenIcon,
+  // Personal build: each Needs you reason has its own icon.
+  merge: PullRequestGlyph.merged,
+  decision: SplitIcon,
+  review: EyeIcon,
+  credential: KeyRoundIcon,
 } as const;
 
 export function TopStatusIcon(props: {
@@ -956,6 +970,8 @@ type SidebarThreadRowProps = {
   onUnsnooze: (threadRef: ScopedThreadRef) => void;
   // Personal build: a hover button takes a chat out of Needs you.
   onClearWaitingOnYou?: ((threadRef: ScopedThreadRef) => void) | undefined;
+  // Personal build: a hover button marks a chat read or unread.
+  onMarkUnread?: ((threadRef: ScopedThreadRef) => void) | undefined;
   onUnpin: (threadRef: ScopedThreadRef) => void;
   onAcknowledgeWoke: (threadRef: ScopedThreadRef, visitedAt: string) => void;
   onFileDropThreads?: ((threadRef: ScopedThreadRef, files: File[]) => void) | undefined;
@@ -1160,7 +1176,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   const agentMarkStatus = thread.waitingOnYou
     ? {
         label: WAITING_ON_YOU_LABELS[thread.waitingOnYou.kind],
-        icon: "request" as const,
+        icon:
+          thread.waitingOnYou.kind === "other" ? ("request" as const) : thread.waitingOnYou.kind,
         // Merge ready is good news one click away; every other reason is amber.
         className:
           thread.waitingOnYou.kind === "merge"
@@ -1171,9 +1188,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   const topStatus =
     runStatus?.icon === "connection"
       ? runStatus
-      : // The mark says why it needs you; Working, Woke and Waiting would bury that.
+      : // The mark says why it needs you; Working, Woke, Waiting and Unread would bury that.
+        // The bold title still shows the chat is unread.
         agentMarkStatus &&
           (runStatus === null ||
+            runStatus.icon === "done" ||
             runStatus.icon === "working" ||
             runStatus.icon === "woke" ||
             runStatus.icon === "waiting")
@@ -1359,7 +1378,44 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   // Closing here, not just masking, keeps the menu from reopening when the button returns.
   if (snoozeMenuOpenRaw && !showSnoozeButton) setSnoozeMenuOpen(false);
   const snoozeMenuOpen = snoozeMenuOpenRaw && showSnoozeButton;
-  const hasStatusSlotControls = props.settlementSupported || showSnoozeButton || hasUnsentDraft;
+  // Same rule as the menu's Mark unread: only a run that finished on its own can be unread.
+  const readToggle = isUnread
+    ? "read"
+    : props.onMarkUnread &&
+        canMarkLatestRunUnread(thread.latestRun, thread.source) &&
+        threadRuntimeCanArchive(thread.runtime)
+      ? "unread"
+      : null;
+  const readToggleLabel = readToggle === "read" ? gt`Mark as read` : gt`Mark as unread`;
+  const handleReadToggleClick = (event: ReactMouseEvent) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (readToggle === "read") props.onAcknowledgeWoke(threadRef, new Date().toISOString());
+    else props.onMarkUnread?.(threadRef);
+  };
+  const readToggleButton =
+    readToggle === null ? null : (
+      <SharedTooltipTrigger
+        side="right"
+        render={
+          <button
+            type="button"
+            aria-label={readToggleLabel}
+            onClick={handleReadToggleClick}
+            className="inline-flex cursor-pointer items-center rounded-md bg-transparent px-1.5 text-xs text-muted-foreground hover:text-foreground"
+          />
+        }
+        label={readToggleLabel}
+      >
+        {readToggle === "read" ? (
+          <MailOpenIcon className="size-3.5" />
+        ) : (
+          <MailIcon className="size-3.5" />
+        )}
+      </SharedTooltipTrigger>
+    );
+  const hasStatusSlotControls =
+    props.settlementSupported || showSnoozeButton || hasUnsentDraft || readToggle !== null;
   const jumpHintLabel = snoozeMenuOpen ? null : props.jumpLabel;
   const handlePrClick = (event: ReactMouseEvent<HTMLElement>, targetUrl?: string) => {
     const url = targetUrl ?? pr?.url ?? currentLinkedPr?.url;
@@ -1809,7 +1865,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           );
         }
         if (token.form === "message") {
-          if (statusNode === null && !previewText) return time;
+          // The status (or, without one, a lighter time) labels the text after it.
           return (
             <span
               className={cn(
@@ -1817,8 +1873,18 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                 sidebarRowItemFlexClassName(token, titleStretches),
               )}
             >
-              <span className="inline-flex shrink-0 items-center text-secondary-label">
+              <span
+                className={cn(
+                  "inline-flex shrink-0 items-center text-secondary-label",
+                  !statusNode && "opacity-70",
+                )}
+              >
                 {statusNode ?? activityTime}
+                {previewText ? (
+                  <span aria-hidden className={statusNode ? topStatus?.className : undefined}>
+                    :
+                  </span>
+                ) : null}
               </span>
               {previewText ? <span className="min-w-0 truncate">{previewText}</span> : null}
             </span>
@@ -2230,6 +2296,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                       snoozeMenuOpen && "pointer-events-auto static opacity-100",
                     )}
                   >
+                    {readToggleButton}
                     {showSnoozeButton ? (
                       <SnoozeMenuButton
                         open={snoozeMenuOpen}
@@ -2301,15 +2368,12 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       data-highlighted={props.isActive || isSelected || undefined}
       {...sortableRootProps}
       {...(fileDropHandlers ?? {})}
-      // The hints are the rendered heights. Revealing the open thread measures rows that have not
-      // rendered yet, so a hint off by a pixel lands it a pixel short per row above.
-      // Personal build: no gap between rows, so a card meets the hairlines in `index.css`.
       className={cn(
-        "relative list-none [content-visibility:auto]",
+        "relative list-none",
         sortable?.isDragging && "z-20",
         props.dragInGroup && "ps-5",
       )}
-      style={{ ...sortableRootProps.style, containIntrinsicSize: `auto ${cardHeight}` }}
+      style={sortableRootProps.style}
     >
       <ThreadHoverCardTrigger
         card={detailsTooltip}
@@ -2325,7 +2389,14 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             aria-current={accessibility.current}
             data-testid="sidebar-row-card"
             aria-busy={isRegeneratingTitle || undefined}
-            className={rowSurfaceClassName}
+            // The hint is the rendered height: off by a pixel, revealing the open thread lands short.
+            // Personal build: skipping clips paint, so it lives here, letting the <li> draw its
+            // hairline in the gap above (`index.css`). A lifted card skips nothing, keeping its shadow.
+            className={cn(
+              rowSurfaceClassName,
+              !sortable?.isDragging && "[content-visibility:auto]",
+            )}
+            style={{ containIntrinsicSize: `auto ${cardHeight}` }}
             onClick={handleClick}
             onPointerEnter={intentPrefetch.onPointerEnter}
             onPointerLeave={intentPrefetch.onPointerLeave}
@@ -2374,6 +2445,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               {pinIndicator}
               {hostPressureIcon}
               {renderLine("top", topTokens.slice(leadingTopTokens))}
+              {/* Personal build: shows while this chat is being read aloud. */}
+              <ReadAloudThreadIndicator threadKey={threadKey} />
             </div>
             {sortable?.isDragging ? (
               dragDestination
@@ -2433,6 +2506,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                         <XIcon className="size-3.5" />
                       </SharedTooltipTrigger>
                     ) : null}
+                    {readToggleButton}
                     {showSnoozeButton ? (
                       <SnoozeMenuButton
                         open={snoozeMenuOpen}

@@ -26,6 +26,7 @@ import { HtmlRenderFrame } from "./HtmlRenderFrame";
 import { McpAppFrame } from "./McpAppFrame";
 import { readResponseSubagents, useAssistantMessageText } from "../../state/entities";
 import { MessageCopyButton } from "./MessageCopyButton";
+import { MineReadAloudButton } from "./MineReadAloudButton";
 import { AssistantCitationSource } from "./AssistantCitationSource";
 import { resolveAssistantMessageCopyState } from "./MessagesTimeline.logic";
 import { cn } from "~/lib/utils";
@@ -328,6 +329,13 @@ function AssistantMessageMeta({
         {!copyStreaming && message.text?.trim() && (
           <ReadAloudButton id={`${ctx.routeThreadKey}:${message.id}`} text={message.text} />
         )}
+        {!copyStreaming && message.text?.trim() ? (
+          <MineReadAloudButton
+            messageId={message.id}
+            threadKey={ctx.routeThreadKey}
+            text={message.text}
+          />
+        ) : null}
       </div>
       {!message.streaming && (
         <SharedTooltipTrigger

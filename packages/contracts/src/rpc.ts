@@ -463,13 +463,11 @@ import {
   SkillShareInput,
 } from "./skills.ts";
 import {
-  StorageWorktreeDeleteInput,
-  StorageWorktreeDeletePlan,
-  StorageWorktreeError,
-  StorageWorktreeFreeResult,
-  StorageWorktreeList,
-  StorageWorktreeTarget,
-} from "./storageWorktrees.ts";
+  ServerReadAloudClip,
+  ServerReadAloudError,
+  ServerReadAloudSpeakInput,
+  ServerReadAloudVoices,
+} from "./readAloudVoice.ts";
 import {
   StorageCleanupReport,
   DatabaseReclaimError,
@@ -584,10 +582,6 @@ export const WS_METHODS = {
   skillsSetEnabled: "skills.setEnabled",
   skillsShare: "skills.share",
   skillsDelete: "skills.delete",
-  // Personal build: the worktree list in Settings → Storage.
-  serverGetStorageWorktrees: "server.getStorageWorktrees",
-  serverFreeStorageWorktreePackages: "server.freeStorageWorktreePackages",
-  serverDeleteStorageWorktree: "server.deleteStorageWorktree",
 
   // Filesystem methods
   filesystemBrowse: "filesystem.browse",
@@ -741,6 +735,9 @@ export const WS_METHODS = {
   serverRefreshUsageRates: "server.refreshUsageRates",
   // Personal build: where a weekly limit went, for Usage → Limits.
   serverGetUsageBreakdown: "server.getUsageBreakdown",
+  // Personal build: Siri voices for read aloud.
+  serverGetReadAloudVoices: "server.getReadAloudVoices",
+  serverReadAloudSpeak: "server.readAloudSpeak",
 
   workflowsSubscribe: "workflows.subscribe",
   workflowsCounts: "workflows.counts",
@@ -1966,26 +1963,16 @@ const WsSkillsDeleteRpc = Rpc.make(WS_METHODS.skillsDelete, {
   error: SkillLibraryRpcError,
 });
 
-// Personal build: the worktree list in Settings → Storage.
-const StorageWorktreeRpcError = Schema.Union([StorageWorktreeError, EnvironmentAuthorizationError]);
-const WsServerGetStorageWorktreesRpc = Rpc.make(WS_METHODS.serverGetStorageWorktrees, {
+// Personal build: Siri voices for read aloud.
+const WsServerGetReadAloudVoicesRpc = Rpc.make(WS_METHODS.serverGetReadAloudVoices, {
   payload: Schema.Struct({}),
-  success: StorageWorktreeList,
-  stream: true,
+  success: ServerReadAloudVoices,
   error: EnvironmentAuthorizationError,
 });
-const WsServerFreeStorageWorktreePackagesRpc = Rpc.make(
-  WS_METHODS.serverFreeStorageWorktreePackages,
-  {
-    payload: StorageWorktreeTarget,
-    success: StorageWorktreeFreeResult,
-    error: StorageWorktreeRpcError,
-  },
-);
-const WsServerDeleteStorageWorktreeRpc = Rpc.make(WS_METHODS.serverDeleteStorageWorktree, {
-  payload: StorageWorktreeDeleteInput,
-  success: StorageWorktreeDeletePlan,
-  error: StorageWorktreeRpcError,
+const WsServerReadAloudSpeakRpc = Rpc.make(WS_METHODS.serverReadAloudSpeak, {
+  payload: ServerReadAloudSpeakInput,
+  success: ServerReadAloudClip,
+  error: Schema.Union([ServerReadAloudError, EnvironmentAuthorizationError]),
 });
 
 const WsFilesystemGetMetadataRpc = Rpc.make(WS_METHODS.filesystemGetMetadata, {
@@ -3149,7 +3136,7 @@ export const UpstreamWsRpcGroup = RpcGroup.make(
 
 /**
  * Personal build: the fork's own methods (Skills page, Usage → Limits
- * breakdown, Storage worktree list). They live in their own group so the server can build their
+ * breakdown, Siri voices for read aloud). They live in their own group so the server can build their
  * handlers apart from upstream's: one handler object for every method
  * exceeds TypeScript's instantiation depth.
  */
@@ -3160,9 +3147,8 @@ export const ForkWsRpcGroup = RpcGroup.make(
   WsSkillsSetEnabledRpc,
   WsSkillsShareRpc,
   WsSkillsDeleteRpc,
-  WsServerGetStorageWorktreesRpc,
-  WsServerFreeStorageWorktreePackagesRpc,
-  WsServerDeleteStorageWorktreeRpc,
+  WsServerGetReadAloudVoicesRpc,
+  WsServerReadAloudSpeakRpc,
 ).middleware(RpcScopeAuthorization);
 
 export const WsRpcGroup = UpstreamWsRpcGroup.merge(ForkWsRpcGroup);
