@@ -1,6 +1,7 @@
 import {
   SPEECH_SYNTHESIS_MAX_TEXT,
   speechSpeedAppliedByProvider,
+  SPEECH_SYNTHESIS_MAX_SPEED,
   type EnvironmentId,
   type ReadAloudSettings,
   type SpeechSynthesisCatalog,
@@ -308,7 +309,7 @@ export function createEnvironmentReadAloud(options: {
           text,
           model,
           voice: settings.voice,
-          speed: settings.speed,
+          speed: Math.min(settings.speed, SPEECH_SYNTHESIS_MAX_SPEED),
           language: settings.language,
           ...(from === undefined ? {} : { from }),
         }),
@@ -316,7 +317,9 @@ export function createEnvironmentReadAloud(options: {
       );
       signal.throwIfAborted();
       // Audio a provider already sped up plays at 1×; later speed changes are relative to it.
-      const synthesizedSpeed = speechSpeedAppliedByProvider(catalog, model) ? settings.speed : 1;
+      const synthesizedSpeed = speechSpeedAppliedByProvider(catalog, model)
+        ? Math.min(settings.speed, SPEECH_SYNTHESIS_MAX_SPEED)
+        : 1;
       return {
         url,
         rate: (speed: number) => speed / synthesizedSpeed,
