@@ -1164,14 +1164,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       isActive: props.isActive,
       isSelected,
     });
-  // Personal build: Unread, where upstream says Done.
-  const runStatus =
-    upstreamTopStatus?.icon === "done"
-      ? {
-          ...upstreamTopStatus,
-          label: gt({ context: "thread status: finished and not yet read" })`Unread`,
-        }
-      : upstreamTopStatus;
+  // Personal build: an unread chat shows only the dot, not upstream's Done.
+  const runStatus = upstreamTopStatus?.icon === "done" ? null : upstreamTopStatus;
   // Personal build: a chat an agent marked Needs you says what for (Merge ready, Review…).
   const agentMarkStatus = thread.waitingOnYou
     ? {
@@ -1188,11 +1182,10 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   const topStatus =
     runStatus?.icon === "connection"
       ? runStatus
-      : // The mark says why it needs you; Working, Woke, Waiting and Unread would bury that.
+      : // The mark says why it needs you; Working, Woke and Waiting would bury that.
         // The bold title still shows the chat is unread.
         agentMarkStatus &&
           (runStatus === null ||
-            runStatus.icon === "done" ||
             runStatus.icon === "working" ||
             runStatus.icon === "woke" ||
             runStatus.icon === "waiting")
@@ -2411,17 +2404,17 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             unstyled contents would overflow a fixed height onto the next card. */}
         <div
           className={cn(
-            "relative z-10 px-(--sidebar-row-content-inset) py-(--sidebar-content-inset)",
+            "relative z-10 ps-(--sidebar-thread-row-start) pe-(--sidebar-row-content-inset) py-(--sidebar-content-inset)",
             titleGrows ? "min-h-(--sidebar-card-height)" : "h-(--sidebar-card-height)",
           )}
           style={{ "--sidebar-card-height": cardHeight } as CSSProperties}
         >
-          {/* Personal build: like Mail, unread chats get a dot in the margin left of the
-              title, so every title still starts on the same line. */}
+          {/* Personal build: like Mail, unread chats get a dot in a column of its own left of
+              the title, so every title still starts on the same line. */}
           {isUnread || isWoke ? (
             <span
               aria-hidden
-              className="absolute start-[calc(var(--sidebar-row-content-inset)/2-4px)] top-[calc(var(--sidebar-content-inset)+6px)] size-2 rounded-full bg-info"
+              className="absolute start-[calc(var(--sidebar-thread-row-start)/2-3.5px)] top-[calc(var(--sidebar-content-inset)+6.5px)] size-[7px] rounded-full bg-info"
             />
           ) : null}
           <div
