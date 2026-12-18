@@ -761,6 +761,14 @@
       </div>
     </div>
     <script>
+      // Personal build: the splash shows the theme's icon, saved by palette.ts.
+      try {
+        const bootIcon = localStorage.getItem("t3code:boot-icon");
+        const bootLogo = document.getElementById("boot-shell-logo");
+        if (bootIcon && bootLogo) bootLogo.src = bootIcon;
+      } catch {}
+    </script>
+    <script>
       const migrationPanel = document.getElementById("boot-shell-progress");
       const readMigrationProgress = window.desktopBridge?.getDatabaseMigrationProgress;
       if (readMigrationProgress && migrationPanel) {

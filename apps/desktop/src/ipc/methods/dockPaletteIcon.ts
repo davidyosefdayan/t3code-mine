@@ -113,6 +113,8 @@ export const installDockPaletteIcon = Effect.fn("desktop.ipc.installDockPaletteI
 // the same icon was already applied, so launches stay quick. An update replaces
 // the bundle and its "Icon\r" file, so the marker only counts while that exists.
 let lastBundleIcon: string | null = null;
+const LSREGISTER =
+  "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister";
 function persistBundleIcon(iconPath: string): void {
   if (!Electron.app.isPackaged || lastBundleIcon === iconPath) return;
   const execPath = process.execPath;
@@ -144,6 +146,11 @@ $.NSWorkspace.sharedWorkspace.setIconForFileOptions(image, ${JSON.stringify(appP
     (error, stdout) => {
       if (error === null && stdout.trim() === "true") {
         NodeFS.writeFile(markerPath, iconPath, () => {});
+        // The Dock keeps the icon it read last, so a closed app showed the theme
+        // before this one. Re-registering the app tells it the icon changed.
+        NodeChildProcess.execFile("/usr/bin/touch", [appPath], () => {
+          NodeChildProcess.execFile(LSREGISTER, ["-f", appPath], () => {});
+        });
       } else if (lastBundleIcon === iconPath) {
         lastBundleIcon = null;
       }

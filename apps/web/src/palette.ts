@@ -341,6 +341,31 @@ function sendDockIcon(icon: string | undefined): void {
   if (lastDockIcon === next) return;
   lastDockIcon = next;
   void window.desktopBridge?.setDockPaletteIcon?.(next).catch(() => {});
+  rememberBootIcon(match ? icon : next === "default" ? null : next);
+}
+
+const BOOT_ICON_KEY = "t3code:boot-icon";
+
+/** index.html shows this icon on the startup splash, before the app has loaded. */
+function rememberBootIcon(icon: string | null | undefined): void {
+  const store = (value: string | null) => {
+    try {
+      if (value) window.localStorage.setItem(BOOT_ICON_KEY, value);
+      else window.localStorage.removeItem(BOOT_ICON_KEY);
+    } catch {
+      // Storage can be full or unavailable; the splash keeps the app's icon.
+    }
+  };
+  if (!icon?.startsWith("data:")) return store(icon ?? null);
+  // A photo icon is large; the splash draws it at 64px, so keep a small copy.
+  const image = new Image();
+  image.addEventListener("load", () => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 128;
+    canvas.getContext("2d")?.drawImage(image, 0, 0, 128, 128);
+    store(canvas.toDataURL("image/png"));
+  });
+  image.src = icon;
 }
 
 /** The Dock shows the theme's icon for the current appearance, or the app's own icon. */
