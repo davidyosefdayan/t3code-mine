@@ -102,7 +102,9 @@ type TimingsFile = {
   }>;
 };
 
-async function speakWithSiri(input: ServerReadAloudSpeakInput): Promise<ServerReadAloudClip> {
+export async function speakWithSiri(
+  input: ServerReadAloudSpeakInput,
+): Promise<ServerReadAloudClip> {
   const command = await findSiriTts();
   if (!command) throw new Error(INSTALL_HINT);
   const separator = input.voice.indexOf(":");
@@ -144,7 +146,7 @@ async function speakWithSiri(input: ServerReadAloudSpeakInput): Promise<ServerRe
   }
 }
 
-async function listSiriVoices(): Promise<ServerReadAloudVoices> {
+export async function listSiriVoices(): Promise<ServerReadAloudVoices> {
   const command = await findSiriTts();
   if (!command) return { supported: false, reason: INSTALL_HINT, voices: [] };
   try {

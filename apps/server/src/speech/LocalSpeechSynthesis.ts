@@ -33,6 +33,7 @@ import * as Stream from "effect/Stream";
 import * as ServerConfig from "../config.ts";
 import * as SpeechModelStore from "./SpeechModelStore.ts";
 import type { SpeechSynthesisPart } from "./CloudSpeech.ts";
+import { SIRI_MODEL_ID, siriCatalogModels, siriStream } from "./siriSynthesis.ts";
 import {
   loadLocalAlignmentModel,
   loadLocalSynthesisModel,
@@ -1455,7 +1456,8 @@ const make = Effect.gen(function* () {
       supportsModelSelection: LOCAL_SYNTHESIS_MODELS.length > 1,
       supportsVoiceSelection: true,
       speedAppliedByProvider: true,
-      models,
+      // Personal build: the Siri voices sit beside the downloadable models.
+      models: [...models, ...(yield* siriCatalogModels)],
       ...(unavailable ? { error: unavailable } : {}),
     } satisfies SpeechSynthesisCatalog;
   });
@@ -1868,8 +1870,9 @@ const make = Effect.gen(function* () {
   });
 
   const stream = (request: SpeechSynthesisRequest) =>
-    Stream.callback<SpeechSynthesisPart, SpeechSynthesisError>((queue) =>
-      speak(request, queue),
+    (request.model === SIRI_MODEL_ID
+      ? siriStream(request)
+      : Stream.callback<SpeechSynthesisPart, SpeechSynthesisError>((queue) => speak(request, queue))
     ).pipe(
       Stream.tapError((error) =>
         error.reason === "unavailable"
