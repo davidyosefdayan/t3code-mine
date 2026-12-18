@@ -3867,6 +3867,7 @@ export default function ChatView(props: ChatViewProps) {
     isServerThread && activeThread ? (
       <>
         <QueuedRunsControl
+          tray
           ref={queuedRunsControlRef}
           canOperateThread={canOperateThread}
           steerShortcut={steerShortcut}
@@ -3965,7 +3966,7 @@ export default function ChatView(props: ChatViewProps) {
     !hasThreadNow &&
     threadStatusLine === null &&
     pendingGuestMessageCount === 0 &&
-    !hasQueuedTurns &&
+    // Personal build: queued messages wait in a tray on the composer, not in the chat.
     missingWorkspace === null ? (
       pendingHandoff
     ) : (
@@ -3980,7 +3981,6 @@ export default function ChatView(props: ChatViewProps) {
             onFileOpen={openFileAttachmentStable}
           />
         ) : null}
-        {hasQueuedTurns ? queuedRunsControl : null}
         {missingWorkspace !== null && activeThreadRef !== null ? (
           <MissingWorkspaceWarning
             thread={activeThreadRef}
@@ -4502,6 +4502,7 @@ export default function ChatView(props: ChatViewProps) {
                             ) : null}
                             {!composerMounted ? null : (
                               <ChatComposer
+                                queuedTray={hasQueuedTurns ? queuedRunsControl : null}
                                 canOperateThread={canOperateThread}
                                 reportedModelSelection={reportedModelSelection}
                                 multipleModelSelections={multipleModelSelections}

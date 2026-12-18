@@ -1197,7 +1197,12 @@ function UserTimelineRow({
             !fileCardsOnly &&
             !audioOnly
             ? cn(
-                USER_BUBBLE_CLASS_NAME,
+                // A steer the agent has not read yet is a dashed outline in the bubble color,
+                // and fills in once the agent reads it.
+                isSteerIntent(row.message.inputIntent) &&
+                  row.projectedItem?.item.status === "pending"
+                  ? "rounded-2xl rounded-br-md border-2 border-dashed border-(--message-action) px-4 py-2.5 text-(--message-action)"
+                  : USER_BUBBLE_CLASS_NAME,
                 (mediaAboveText || filesAboveText || row.groupedWithPrevious) && "rounded-tr-md",
               )
             : cn(
@@ -1608,3 +1613,7 @@ const UserMessageBody = memo(function UserMessageBody(props: {
     />
   );
 });
+
+function isSteerIntent(intent: string | undefined) {
+  return intent === "steer" || intent === "promoted_queued_to_steer";
+}

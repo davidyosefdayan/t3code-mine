@@ -98,6 +98,7 @@ import { USAGE_LIMITS_COMMAND } from "@t3tools/shared/usageLimits";
 import {
   lazy,
   memo,
+  type ReactNode,
   Suspense,
   use,
   useEffect,
@@ -493,6 +494,8 @@ export interface ChatComposerHandle {
 }
 
 export interface ChatComposerProps {
+  /** Personal build: queued messages, in a tray on top of the composer. */
+  queuedTray?: ReactNode;
   composerDraftTarget: ScopedThreadRef | DraftId;
   environmentId: EnvironmentId;
   canOperateThread: boolean;
@@ -4903,6 +4906,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           <ReadAloudBar />
           {/* Personal build: the fork's Listen controls, in reach wherever the chat is scrolled. */}
           <ReadAloudPlayerBar routeThreadRef={routeThreadRef} />
+          {props.queuedTray ? (
+            <ComposerBanner.Attachment>
+              <ComposerBanner.Root>{props.queuedTray}</ComposerBanner.Root>
+            </ComposerBanner.Attachment>
+          ) : null}
           {showComposerTopDrawer ? (
             <ComposerBanner.Attachment>
               <ComposerBanner.Root data-chat-composer-top-drawer="true" variant="info">

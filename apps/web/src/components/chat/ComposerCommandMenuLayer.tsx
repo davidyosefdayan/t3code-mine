@@ -99,8 +99,10 @@ export function ComposerCommandMenuLayer(props: {
 
   return createPortal(
     // An open modal (such as a sheet at z-(--z-sheet)) marks the page aria-hidden; hide with it so z-50 can't paint over.
+    // Personal build: the opaque composer would sit under the menu's overlap; clipping it
+    // tucks the menu behind the composer's top edge, like the banners docked there.
     <div
-      className="pointer-events-auto fixed z-50 flex flex-col aria-hidden:hidden"
+      className="pointer-events-auto fixed z-50 flex flex-col aria-hidden:hidden [clip-path:inset(-2rem_-2rem_calc(1rem+1px)_-2rem)]"
       data-composer-drawer-layer="true"
       style={{
         bottom: position.bottom,

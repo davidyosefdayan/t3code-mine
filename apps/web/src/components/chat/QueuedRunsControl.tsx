@@ -35,6 +35,8 @@ import {
   ChevronDownIcon,
   ChevronUpIcon,
   Clock3Icon,
+  GripVerticalIcon,
+  ListEndIcon,
   MessagesSquareIcon,
   PencilIcon,
   XIcon,
@@ -42,7 +44,32 @@ import {
 import * as DateTime from "effect/DateTime";
 import { msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { errorDisplayMessage, thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { useId, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
+import {
+  useId,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+  type Ref,
+} from "react";
+import {
+  closestCenter,
+  DndContext,
+  type DragEndEvent,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+} from "@dnd-kit/core";
+import { restrictToFirstScrollableAncestor, restrictToVerticalAxis } from "@dnd-kit/modifiers";
+import {
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 
 import { useAssetUrls } from "../../assets/assetUrls";
 import { threadEnvironment } from "../../state/threads";
@@ -57,7 +84,7 @@ import { formatShortcutKeyParts, formatShortcutLabel } from "../../keybindings";
 import { Button, InlineButton } from "../ui/button";
 import { Kbd, KbdGroup } from "../ui/kbd";
 import { toastManager } from "../ui/toast";
-
+import { ComposerBanner } from "./ComposerBanner";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import type { TimestampFormat } from "@t3tools/contracts/settings";
 import { AssistantCitationChip } from "./AssistantCitationChip";
@@ -118,9 +145,12 @@ export function QueuedRunsControl({
   readonly timestampFormat: TimestampFormat;
   readonly onOpenThread: (threadId: ThreadId, environmentId?: EnvironmentId) => void;
   readonly onImageExpand: (preview: ExpandedImagePreview) => void;
+  /** Personal build: a tray on top of the composer, one line per message. */
+  readonly tray?: boolean;
 }) {
   const gt = useGT();
   const messages = useMessages();
+  const QueuedRow = props.tray ? QueuedTrayRow : QueuedMessage;
   const steerShortcutLabel = props.steerShortcut ? formatShortcutLabel(props.steerShortcut) : null;
   const steerShortcutKeyParts = props.steerShortcut
     ? formatShortcutKeyParts(props.steerShortcut)
@@ -133,6 +163,10 @@ export function QueuedRunsControl({
   const cancel = useAtomCommand(threadEnvironment.cancelQueuedRun);
   const reorder = useAtomCommand(threadEnvironment.reorderQueuedRun);
   const [showAll, setShowAll] = useState(false);
+  const dragSensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
   const queueListId = useId();
   const [busyRunId, setBusyRunId] = useState<RunId | null>(null);
   const steerInFlightRef = useRef(false);
@@ -316,8 +350,25 @@ export function QueuedRunsControl({
       )}`}
       data-thread-queue="true"
       // Anchors the sr-only live region; unanchored, it escapes the timeline scroller and makes the chat column scroll.
-      className="relative mx-auto flex w-full max-w-(--chat-content-max-width) flex-col gap-2 pb-4"
+      className={
+        props.tray
+          ? "relative flex flex-col"
+          : "relative mx-auto flex w-full max-w-(--chat-content-max-width) flex-col gap-2 pb-4"
+      }
     >
+      {props.tray ? (
+        <ComposerBanner.Row>
+          <ComposerBanner.Icon>
+            <ListEndIcon />
+          </ComposerBanner.Icon>
+          <ComposerBanner.Content className="text-muted-foreground">
+            {gt({ context: "noun, messages waiting to send after the current turn" })`Queue`}
+          </ComposerBanner.Content>
+          <ComposerBanner.Actions>
+            <ComposerBanner.Count>{items.length}</ComposerBanner.Count>
+          </ComposerBanner.Actions>
+        </ComposerBanner.Row>
+      ) : null}
       <span className="sr-only" aria-live="polite">
         {gt`${plural(
           { count: items.length },
@@ -327,30 +378,45 @@ export function QueuedRunsControl({
           },
         )}`}
       </span>
-      <ol className="flex flex-col items-end gap-3" id={queueListId}>
-        {visibleItems.map((item, position) => {
-          const previewText = isAttachmentOnlyBootstrapPrompt(item.text)
-            ? ""
-            : trimMessageText(
-                composerFileLinksToPlainText(
-                  replaceComposerContextReferences(item.text, (reference) => reference.label),
-                ),
-              );
-          const lastCollapsedRow = collapsible && !showAll && position === visibleItems.length - 1;
-          const isEditing = item.runId !== null && item.runId === props.editingRunId;
-          // The server decides on the agent's text, and a goal command can stop the turn.
-          const sentText = { text: item.message?.text ?? item.text, attachments: item.attachments };
-          const movesCommandFirst = isSlashCommand(sentText) && parseGoalCommand(sentText) === null;
-          return (
-            <li
-              key={item.key}
-              aria-label={gt`Queued message ${{ position: position + 1 }} of ${{ total: items.length }}, not sent`}
-              aria-posinset={position + 1}
-              aria-setsize={items.length}
-              aria-current={isEditing ? "true" : undefined}
-              className="group/queued flex w-full flex-col items-end gap-1"
-            >
-              <QueuedMessage
+      <QueueDragList
+        enabled={props.tray === true}
+        sensors={dragSensors}
+        runIds={queued.map((entry) => entry.run.id)}
+        onMove={(runId, beforeRunId) => void move(runId, beforeRunId, false)}
+      >
+        <ol
+          className={cn(
+            "flex flex-col",
+            props.tray ? "max-h-40 overflow-y-auto" : "items-end gap-3",
+          )}
+          id={queueListId}
+        >
+          {visibleItems.map((item, position) => {
+            const previewText = isAttachmentOnlyBootstrapPrompt(item.text)
+              ? ""
+              : trimMessageText(
+                  composerFileLinksToPlainText(
+                    replaceComposerContextReferences(item.text, (reference) => reference.label),
+                  ),
+                );
+            const lastCollapsedRow =
+              collapsible && !showAll && position === visibleItems.length - 1;
+            const isEditing = item.runId !== null && item.runId === props.editingRunId;
+            // The server decides on the agent's text, and a goal command can stop the turn.
+            const sentText = {
+              text: item.message?.text ?? item.text,
+              attachments: item.attachments,
+            };
+            const movesCommandFirst =
+              isSlashCommand(sentText) && parseGoalCommand(sentText) === null;
+            const itemProps = {
+              "aria-label": gt`Queued message ${{ position: position + 1 }} of ${{ total: items.length }}, not sent`,
+              "aria-posinset": position + 1,
+              "aria-setsize": items.length,
+              "aria-current": isEditing ? ("true" as const) : undefined,
+            };
+            const row = (
+              <QueuedRow
                 environmentId={props.environmentId}
                 message={item.message}
                 previewText={previewText}
@@ -360,7 +426,8 @@ export function QueuedRunsControl({
                 onOpenThread={props.onOpenThread}
                 onImageExpand={props.onImageExpand}
               >
-                {props.canOperateThread &&
+                {!props.tray &&
+                props.canOperateThread &&
                 item.serverIndex !== null &&
                 queued.length > 1 &&
                 !isEditing ? (
@@ -426,7 +493,11 @@ export function QueuedRunsControl({
                         }}
                       >
                         <ArrowUpIcon />
-                        <T>Send now</T>
+                        {props.tray ? (
+                          gt({ context: "noun, a message that steers the running turn" })`Steer`
+                        ) : (
+                          <T>Send now</T>
+                        )}
                         {item.serverIndex === 0 && steerShortcutKeyParts ? (
                           <span aria-hidden className="inline-flex pointer-coarse:hidden">
                             <KbdGroup>
@@ -522,11 +593,35 @@ export function QueuedRunsControl({
                     </SharedTooltipTrigger>
                   </>
                 )}
-              </QueuedMessage>
-            </li>
-          );
-        })}
-      </ol>
+              </QueuedRow>
+            );
+            return props.tray ? (
+              <SortableQueueItem
+                key={item.key}
+                id={item.runId ?? item.key}
+                disabled={
+                  !props.canOperateThread ||
+                  item.runId === null ||
+                  queued.length < 2 ||
+                  isEditing ||
+                  busyRunId !== null
+                }
+                {...itemProps}
+              >
+                {row}
+              </SortableQueueItem>
+            ) : (
+              <li
+                key={item.key}
+                {...itemProps}
+                className="group/queued flex w-full flex-col items-end gap-1"
+              >
+                {row}
+              </li>
+            );
+          })}
+        </ol>
+      </QueueDragList>
       {collapsible ? (
         <div className="self-end pe-1 text-xs pointer-coarse:[&_[data-slot=inline-button]]:relative pointer-coarse:[&_[data-slot=inline-button]]:after:absolute pointer-coarse:[&_[data-slot=inline-button]]:after:-inset-x-1.5 pointer-coarse:[&_[data-slot=inline-button]]:after:-inset-y-3.5">
           <InlineButton
@@ -746,5 +841,102 @@ function QueuedMessage(props: {
         {props.children}
       </div>
     </>
+  );
+}
+
+/** Personal build: one line in the queue tray on top of the composer. */
+function QueuedTrayRow(props: Parameters<typeof QueuedMessage>[0]) {
+  const gt = useGT();
+  return (
+    <>
+      <span
+        className={cn(
+          "min-w-0 flex-1 truncate",
+          props.isEditing ? "text-primary" : "text-foreground/80",
+        )}
+      >
+        {props.previewText.split(/\r?\n/, 1)[0] || (props.thumbnails.length > 0 ? gt`Image` : "")}
+      </span>
+      <div className="flex shrink-0 items-center gap-0.5 text-xs text-muted-foreground">
+        {props.children}
+      </div>
+    </>
+  );
+}
+
+/** Personal build: drag queued messages by the handle on their left to reorder them. */
+function QueueDragList(props: {
+  readonly enabled: boolean;
+  readonly sensors: ReturnType<typeof useSensors>;
+  readonly runIds: ReadonlyArray<RunId>;
+  readonly onMove: (runId: RunId, beforeRunId: RunId | null) => void;
+  readonly children: ReactNode;
+}) {
+  if (!props.enabled) return props.children;
+  const handleDragEnd = ({ active, over }: DragEndEvent) => {
+    const from = props.runIds.indexOf(active.id as RunId);
+    const to = over ? props.runIds.indexOf(over.id as RunId) : -1;
+    if (from === -1 || to === -1 || from === to) return;
+    props.onMove(
+      props.runIds[from]!,
+      to > from ? (props.runIds[to + 1] ?? null) : props.runIds[to]!,
+    );
+  };
+  return (
+    <DndContext
+      sensors={props.sensors}
+      collisionDetection={closestCenter}
+      modifiers={[restrictToVerticalAxis, restrictToFirstScrollableAncestor]}
+      onDragEnd={handleDragEnd}
+    >
+      <SortableContext items={[...props.runIds]} strategy={verticalListSortingStrategy}>
+        {props.children}
+      </SortableContext>
+    </DndContext>
+  );
+}
+
+function SortableQueueItem({
+  id,
+  disabled,
+  children,
+  ...props
+}: ComponentProps<"li"> & { readonly id: string; readonly disabled: boolean }) {
+  const gt = useGT();
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    setActivatorNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id, disabled });
+  return (
+    <li
+      ref={setNodeRef}
+      style={{ transform: CSS.Translate.toString(transform), transition }}
+      className={cn(
+        "group/queued relative flex w-full items-center rounded-lg py-0.5 pe-1 hover:bg-foreground/5",
+        isDragging && "z-10 bg-popover shadow-md",
+      )}
+      {...props}
+    >
+      <span className="flex w-(--composer-banner-icon-column) shrink-0 justify-center">
+        {disabled ? null : (
+          <button
+            type="button"
+            ref={setActivatorNodeRef}
+            {...attributes}
+            {...listeners}
+            aria-label={gt`Drag to reorder`}
+            className="flex cursor-grab touch-none rounded-sm p-0.5 text-muted-foreground/40 group-hover/queued:text-muted-foreground focus-visible:text-foreground focus-visible:outline-2 focus-visible:outline-ring active:cursor-grabbing"
+          >
+            <GripVerticalIcon className="size-3.5" />
+          </button>
+        )}
+      </span>
+      {children}
+    </li>
   );
 }
