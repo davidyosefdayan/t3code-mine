@@ -258,6 +258,19 @@ describe("deriveChatTimelineRows", () => {
     ]);
   });
 
+  it("keeps a steer the agent hasn't read at the bottom, under the typing bubble", () => {
+    const unread = { ...user("more", 4, runA, "steer"), status: "pending" as const };
+    const items = [user("ask", 0, runA), command("build", 1, runA, "make build"), unread];
+    expect(shape(rowsFor(items, { working: runA }))).toEqual([
+      "user: ask",
+      "live: Working for",
+      "  work: build",
+      "  thinking: live-activity-row",
+      "typing",
+      "user: more",
+    ]);
+  });
+
   it("keeps the earlier answer an answer while the agent works again on its own", () => {
     const items = [
       user("ask", 0, runA),
@@ -350,6 +363,6 @@ describe("deriveChatTimelineRows", () => {
       { working: runA },
     );
     expect(live.find((row) => row.kind === "chat-typing")).toMatchObject({ compacting: true });
-    expect(shape(live)).toContain("context-compaction: compact");
+    expect(shape(live)).toContain("  context-compaction: compact");
   });
 });

@@ -20,11 +20,34 @@ import {
   type MessagesTimelineRowsInput,
 } from "./MessagesTimeline.logic";
 
+import type { ChatMessage } from "../../types";
+
 type Row = MessagesTimelineRow;
 
 type ChatTimelineRowsInput = MessagesTimelineRowsInput;
 
 export const CHAT_TYPING_ROW_ID = "chat-typing-row";
+
+/**
+ * A steer the agent hasn't read: pending on the server, or just sent and not yet there (only a
+ * message still on its way has no run), so it never flashes filled before turning dashed.
+ */
+export function isUnreadSteerMessage(
+  message: Pick<ChatMessage, "role" | "inputIntent" | "runId">,
+  status: string | undefined,
+): boolean {
+  return (
+    message.role === "user" &&
+    (message.inputIntent === "steer" || message.inputIntent === "promoted_queued_to_steer") &&
+    (status === "pending" || (status === undefined && message.runId === null))
+  );
+}
+
+function isUnreadSteer(row: Row): boolean {
+  return (
+    row.kind === "message" && isUnreadSteerMessage(row.message, row.projectedItem?.item.status)
+  );
+}
 
 function isChatEventEntry(entry: WorkLogEntry): boolean {
   return entry.itemType === "notification" || entry.itemType === "system_notice";
@@ -165,12 +188,19 @@ export function deriveChatTimelineRows(
   let compacting = false;
   // The turn's "Working for" or "Worked for" line; notices after it move above it.
   let turnHeaderIndex = -1;
+  // A steer the agent hasn't read waits at the bottom, like a queued message; once read
+  // it takes its place in the turn.
+  const unreadSteers: Row[] = [];
   for (const [index, row] of upstreamRows.entries()) {
     // The bubble carries its own meta row.
     if (row.kind === "assistant-meta") continue;
     if (row.kind === "message" && row.message.role === "user") turnHeaderIndex = -1;
     if (row.kind === "turn-fold") turnHeaderIndex = rows.length;
     const inLiveTurn = liveStart >= 0 && index >= liveStart;
+    if (inLiveTurn && isUnreadSteer(row)) {
+      unreadSteers.push(row);
+      continue;
+    }
     if (inLiveTurn && row.kind === "working") {
       stretchIndex = rows.length;
       turnHeaderIndex = rows.length;
@@ -257,7 +287,9 @@ export function deriveChatTimelineRows(
         continue;
       }
     }
-    rows.push(onRail?.has(row.id) ? { ...row, chatStep: true } : row);
+    // Compacting mid-turn sits among the open steps, so the rail runs through it.
+    const compactingOnRail = inLiveTurn && stepsOpen && row.kind === "context-compaction";
+    rows.push(onRail?.has(row.id) || compactingOnRail ? { ...row, chatStep: true } : row);
   }
 
   if (input.isWorking && input.latestRun?.turnEnded !== true) {
@@ -268,5 +300,12 @@ export function deriveChatTimelineRows(
       compacting,
     });
   }
-  return rows.map((row, index) => groupOwnUserMessage(row, rows[index - 1], rows[index + 1]));
+  rows.push(...unreadSteers);
+  return rows.map((row, index) => {
+    const grouped = groupOwnUserMessage(row, rows[index - 1], rows[index + 1]);
+    // The rail's first step starts it; every later step reaches up to meet the one above.
+    return grouped.chatStep && !rows[index - 1]?.chatStep
+      ? { ...grouped, chatStep: "first" as const }
+      : grouped;
+  });
 }

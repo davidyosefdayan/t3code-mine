@@ -114,6 +114,7 @@ import {
   userMessageFileLabel,
 } from "./TimelineUserMessageRow.logic";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { isUnreadSteerMessage } from "./chatTimelineRows";
 
 // Drawn inside the media so dark screenshots keep an edge on the dark background.
 const MEDIA_EDGE_CLASS_NAME =
@@ -1161,7 +1162,7 @@ function UserTimelineRow({
       !row.continuesSteer ? (
         <UserMessageIntentMarker
           intent={row.message.inputIntent}
-          unread={row.projectedItem?.item.status === "pending"}
+          unread={isUnreadSteerMessage(row.message, row.projectedItem?.item.status)}
         />
       ) : null}
       {mediaAboveText ? (
@@ -1199,8 +1200,7 @@ function UserTimelineRow({
             ? cn(
                 // A steer the agent has not read yet is a dashed outline in the bubble color,
                 // and fills in once the agent reads it.
-                isSteerIntent(row.message.inputIntent) &&
-                  row.projectedItem?.item.status === "pending"
+                isUnreadSteerMessage(row.message, row.projectedItem?.item.status)
                   ? "rounded-2xl rounded-br-md border-2 border-dashed border-(--message-action) px-4 py-2.5 text-(--message-action)"
                   : USER_BUBBLE_CLASS_NAME,
                 (mediaAboveText || filesAboveText || row.groupedWithPrevious) && "rounded-tr-md",
@@ -1613,7 +1613,3 @@ const UserMessageBody = memo(function UserMessageBody(props: {
     />
   );
 });
-
-function isSteerIntent(intent: string | undefined) {
-  return intent === "steer" || intent === "promoted_queued_to_steer";
-}

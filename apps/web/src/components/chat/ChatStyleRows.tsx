@@ -17,12 +17,13 @@ export const USER_BUBBLE_CLASS_NAME =
 export const AGENT_BUBBLE_CLASS_NAME =
   "w-fit max-w-full rounded-2xl rounded-bl-md bg-agent-bubble px-4 py-2.5";
 
-// Rows sit on fractional pixels, so the bar reaches a pixel past each edge to
-// overlap its neighbors instead of leaving hairline gaps. flow-root keeps a card's
-// margin (an approval, a question) inside the row, where it would push the row and
-// its bar down and leave a gap above.
+// Each row draws its own piece of the rail. The list places rows on rounded pixels,
+// sometimes a few apart, so every piece after the first reaches well up into the row
+// above; any gap the list leaves stays covered. flow-root keeps a card's margin (an
+// approval, a question) inside the row, where it would push the row down.
 export const CHAT_RAIL_CLASS_NAME =
-  "relative flow-root ms-2 ps-3.5 before:absolute before:-top-px before:-bottom-px before:start-0 before:w-0.5 before:bg-border";
+  "relative flow-root ms-2 ps-3.5 before:absolute before:-top-2 before:bottom-0 before:start-0 before:w-0.5 before:bg-border";
+export const CHAT_RAIL_START_CLASS_NAME = "before:top-0";
 
 /** Typing dots. The steps() timing keeps them to a few repaints a cycle; they pause off screen. */
 function TypingDots() {

@@ -1178,6 +1178,12 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
     padding-inline: 0;
   }
 
+  /* Personal build: LegendList clips each row to its box (paint containment), which cut off
+     the work rail's 1px overlap and left a hairline wherever a row's height isn't whole. */
+  div:has(> .messages-timeline-row-frame) {
+    contain: layout style !important;
+  }
+
   .settings-slider {
     --settings-slider-progress: 0%;
     --settings-slider-fill-offset: 0.5rem;

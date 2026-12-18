@@ -126,7 +126,12 @@ import {
 } from "./MessagesTimeline.logic";
 import { type ThreadFindMatch } from "./threadFind";
 import { deriveChatTimelineRows } from "./chatTimelineRows";
-import { CHAT_RAIL_CLASS_NAME, ChatTypingTimelineRow, ChatWorkLineContent } from "./ChatStyleRows";
+import {
+  CHAT_RAIL_CLASS_NAME,
+  CHAT_RAIL_START_CLASS_NAME,
+  ChatTypingTimelineRow,
+  ChatWorkLineContent,
+} from "./ChatStyleRows";
 import { useThreadFindNavigation } from "./useThreadFindNavigation";
 import { TooltipProvider, TooltipScrollDismissArea } from "../ui/tooltip";
 import { WorktreeSetupCard } from "./WorktreeSetupCard";
@@ -2218,9 +2223,12 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
         // Personal build: chat-style rows (chatTimelineRows.ts).
         row.kind === "chat-work" ? "pb-1" : null,
         row.kind === "chat-typing" ? "pb-4" : null,
+        // The divider sits in the middle of its space, not at the top of it.
+        row.kind === "context-compaction" ? "py-2" : null,
         // A bubble keeps clear of an opened work line's rail above it.
         row.kind === "message" && (row.chat === "answer" || row.chat === "to-user") ? "pt-2" : null,
         row.chatStep && CHAT_RAIL_CLASS_NAME,
+        row.chatStep === "first" && CHAT_RAIL_START_CLASS_NAME,
       )}
       data-timeline-row-id={row.id}
       data-timeline-row-kind={row.kind}

@@ -571,7 +571,7 @@ export type MessagesTimelineRow = MessagesTimelineRowContent & {
   readonly continuesWorkLog?: boolean;
   readonly historyEndOrdinal?: number | undefined;
   /** Personal build: shown inside an opened chat work line, on its rail (chatTimelineRows.ts). */
-  readonly chatStep?: boolean;
+  readonly chatStep?: boolean | "first";
 };
 
 export function timelineRowHistoryEndOrdinal(row: MessagesTimelineRow): number | undefined {
