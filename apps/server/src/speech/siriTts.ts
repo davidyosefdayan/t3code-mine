@@ -1,23 +1,25 @@
-// @effect-diagnostics nodeBuiltinImport:off - runs the siri-tts command and reads its temp files.
-// Personal build: read aloud with the Siri voices installed on the server's Mac,
-// through the siri-tts command (github.com/maximilianromer/siri-tts-cli), which
-// reaches the Siri voices Apple's public speech APIs leave out.
+// oxlint-disable effecttsgo/node-builtin-import -- runs the siri-tts command and reads its temp files.
+// Personal build: the Siri voices installed on this Mac, through the siri-tts command
+// (github.com/maximilianromer/siri-tts-cli), which reaches the Siri voices Apple's
+// public speech APIs leave out.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
-import {
-  ServerReadAloudError,
-  type ServerReadAloudClip,
-  type ServerReadAloudSpeakInput,
-  type ServerReadAloudVoice,
-  type ServerReadAloudVoices,
-} from "@t3tools/contracts";
-import * as Context from "effect/Context";
-import * as Effect from "effect/Effect";
-import * as Layer from "effect/Layer";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+export interface SiriVoice {
+  readonly id: string;
+  readonly name: string;
+  readonly gender: string;
+  readonly language: string;
+  readonly kind: "expressive" | "standard";
+}
+
+export interface SiriVoices {
+  readonly supported: boolean;
+  readonly reason?: string;
+  readonly voices: ReadonlyArray<SiriVoice>;
+}
 
 const INSTALL_HINT =
   "Install siri-tts (github.com/maximilianromer/siri-tts-cli) to use the Siri voices.";
@@ -66,11 +68,11 @@ function run(command: string, args: string[]): Promise<Buffer> {
 const titleCase = (name: string) => name.charAt(0).toUpperCase() + name.slice(1);
 
 /** "en-US:fmvoice:male:aaron:premium:0" → an expressive male voice named Aaron. */
-export function readAloudVoiceFromAsset(asset: {
+export function siriVoiceFromAsset(asset: {
   readonly name: string;
   readonly language: string;
   readonly assetKey: string;
-}): ServerReadAloudVoice | null {
+}): SiriVoice | null {
   const [, family, gender] = asset.assetKey.split(":");
   const kind = family === "fmvoice" ? "expressive" : family === "natural" ? "standard" : null;
   if (!kind) return null;
@@ -94,59 +96,38 @@ function halveSampleRate(pcm: Buffer): Buffer {
   return Buffer.from(output.buffer);
 }
 
-type TimingsFile = {
-  readonly timings: ReadonlyArray<{
-    readonly start: number;
-    readonly utf16Location: number;
-    readonly utf16Length: number;
-  }>;
-};
-
-export async function speakWithSiri(
-  input: ServerReadAloudSpeakInput,
-): Promise<ServerReadAloudClip> {
+export async function speakWithSiri(input: {
+  readonly text: string;
+  readonly voice: string;
+}): Promise<{ readonly pcm: Buffer }> {
   const command = await findSiriTts();
   if (!command) throw new Error(INSTALL_HINT);
   const separator = input.voice.indexOf(":");
   const kind = input.voice.slice(0, separator);
   const name = input.voice.slice(separator + 1);
-  const dir = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "t3-read-aloud-"));
+  const dir = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "t3-siri-"));
   try {
     const textPath = NodePath.join(dir, "text.txt");
-    const timingsPath = NodePath.join(dir, "timings.json");
     await NodeFSP.writeFile(textPath, input.text);
-    const standard = kind === "standard";
     const pcm = await run(command, [
       "--generation",
-      standard ? "legacy" : "expressive",
+      kind === "standard" ? "legacy" : "expressive",
       "--voice",
       name,
       "--format",
       "pcm",
-      ...(standard ? ["--timings", timingsPath] : []),
       "-f",
       textPath,
       "-o",
       "-",
     ]);
-    const timings: TimingsFile = standard
-      ? JSON.parse(await NodeFSP.readFile(timingsPath, "utf8").catch(() => '{"timings":[]}'))
-      : { timings: [] };
-    return {
-      sampleRate: 24_000,
-      pcm: halveSampleRate(pcm).toString("base64"),
-      words: timings.timings.map((timing) => ({
-        start: timing.start,
-        location: timing.utf16Location,
-        length: timing.utf16Length,
-      })),
-    };
+    return { pcm: halveSampleRate(pcm) };
   } finally {
     await NodeFSP.rm(dir, { recursive: true, force: true });
   }
 }
 
-export async function listSiriVoices(): Promise<ServerReadAloudVoices> {
+export async function listSiriVoices(): Promise<SiriVoices> {
   const command = await findSiriTts();
   if (!command) return { supported: false, reason: INSTALL_HINT, voices: [] };
   try {
@@ -155,7 +136,7 @@ export async function listSiriVoices(): Promise<ServerReadAloudVoices> {
     };
     const found = listed.voices
       .filter((voice) => voice.installed && voice.language.startsWith("en"))
-      .flatMap((voice) => readAloudVoiceFromAsset(voice) ?? [])
+      .flatMap((voice) => siriVoiceFromAsset(voice) ?? [])
       // Of the older standard voices, only Nora is worth offering.
       .filter((voice) => voice.kind === "expressive" || voice.name === "Nora");
     return { supported: true, voices: found };
@@ -167,42 +148,3 @@ export async function listSiriVoices(): Promise<ServerReadAloudVoices> {
     };
   }
 }
-
-export class ReadAloudVoice extends Context.Service<
-  ReadAloudVoice,
-  {
-    readonly voices: Effect.Effect<ServerReadAloudVoices>;
-    readonly speak: (
-      input: ServerReadAloudSpeakInput,
-    ) => Effect.Effect<ServerReadAloudClip, ServerReadAloudError>;
-  }
->()("t3/readAloud/ReadAloudVoice") {}
-
-const make = Effect.gen(function* () {
-  const onMac = (yield* HostProcess.Platform) === "darwin";
-
-  const voices: ReadAloudVoice["Service"]["voices"] = Effect.promise(() =>
-    onMac
-      ? listSiriVoices()
-      : Promise.resolve({ supported: false, reason: "Siri voices need a Mac.", voices: [] }),
-  ).pipe(Effect.withSpan("ReadAloudVoice.voices"));
-
-  const speak: ReadAloudVoice["Service"]["speak"] = Effect.fn("ReadAloudVoice.speak")(
-    function* (input) {
-      if (!onMac) return yield* new ServerReadAloudError({ message: "Siri voices need a Mac." });
-      return yield* Effect.tryPromise({
-        try: () => speakWithSiri(input),
-        catch: (cause) =>
-          new ServerReadAloudError({
-            message:
-              cause instanceof Error && cause.message ? cause.message : "The Siri voice failed.",
-            cause,
-          }),
-      });
-    },
-  );
-
-  return ReadAloudVoice.of({ voices, speak });
-});
-
-export const layer = Layer.effect(ReadAloudVoice, make);

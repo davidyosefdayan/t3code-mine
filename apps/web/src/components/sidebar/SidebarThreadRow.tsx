@@ -183,7 +183,6 @@ import { useThreadDraftPrompt, useThreadHasUnsentDraft } from "../../composerDra
 import { useThreadIntentPrefetch } from "./useThreadIntentPrefetch";
 import { threadWaitingOnYou, WAITING_ON_YOU_LABELS } from "../needsYouCount";
 import { threadRowPreview } from "./threadGroups";
-import { ReadAloudThreadIndicator } from "./ReadAloudThreadIndicator";
 import { activeSurfaceClassName, selectedSurfaceClassName } from "./ThreadRowParts";
 
 // The fields thread rows show. Provider status pushes refresh `checkedAt`,
@@ -2438,8 +2437,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               {pinIndicator}
               {hostPressureIcon}
               {renderLine("top", topTokens.slice(leadingTopTokens))}
-              {/* Personal build: shows while this chat is being read aloud. */}
-              <ReadAloudThreadIndicator threadKey={threadKey} />
             </div>
             {sortable?.isDragging ? (
               dragDestination

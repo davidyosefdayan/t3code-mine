@@ -165,7 +165,6 @@ import {
 } from "./composerContextUndo";
 import { ComposerBanner } from "./ComposerBanner";
 import { ReadAloudBar } from "./ReadAloudBar";
-import { ReadAloudPlayerBar } from "./ReadAloudPlayerBar";
 import { composerMainSurfaceClassName } from "./ComposerSurface";
 import { CollapsedComposerPromptPreview } from "./CollapsedComposerPromptPreview";
 import { ComposerBannerStack, type ComposerBannerStackItem } from "./ComposerBannerStack";
@@ -4904,8 +4903,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         <ComposerBanner.Column>
           <ComposerBannerStack items={shelfItems} />
           <ReadAloudBar />
-          {/* Personal build: the fork's Listen controls, in reach wherever the chat is scrolled. */}
-          <ReadAloudPlayerBar routeThreadRef={routeThreadRef} />
           {props.queuedTray ? (
             <ComposerBanner.Attachment>
               <ComposerBanner.Root>{props.queuedTray}</ComposerBanner.Root>

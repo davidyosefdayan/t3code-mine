@@ -1,4 +1,3 @@
-import * as NodeModule from "node:module";
 import * as NodeZlib from "node:zlib";
 
 import react from "@vitejs/plugin-react";
@@ -22,14 +21,6 @@ import { desktopFrontendPlugin } from "./vite/desktopFrontend";
 import { tailwindPlugins } from "./vite/tailwind";
 import { warmBundledDevPlugin } from "./vite/warmBundledDev";
 import { formatAppDisplayName, resolveWebAppStageLabel } from "./src/branding.logic";
-
-// Personal build: read aloud serves ONNX Runtime's engine from the app. It ships
-// in transformers.js's dist, matching the runtime it bundles, but isn't exported.
-const kokoroOrtDist = NodeModule.createRequire(
-  NodeModule.createRequire(import.meta.url).resolve("kokoro-js"),
-)
-  .resolve("@huggingface/transformers")
-  .replace(/[\\/][^\\/]+$/, "");
 
 const repoEnv = loadRepoEnv();
 Object.assign(process.env, repoEnv);
@@ -496,9 +487,6 @@ export default defineConfig(({ command, mode }) => {
     },
     resolve: {
       tsconfigPaths: true,
-      alias: {
-        "kokoro-ort-dist": kokoroOrtDist,
-      },
       dedupe: ["react", "react-dom"],
     },
     // Dev transforms default to esnext, so Safari gets `using` it cannot parse.

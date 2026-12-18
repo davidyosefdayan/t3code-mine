@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { readAloudVoiceFromAsset } from "./ReadAloudVoice.ts";
+import { siriVoiceFromAsset } from "./siriTts.ts";
 
-describe("readAloudVoiceFromAsset", () => {
+describe("siriVoiceFromAsset", () => {
   it.each([
     [
       { name: "aaron", language: "en-US", assetKey: "en-US:fmvoice:male:aaron:premium:0" },
@@ -29,12 +29,12 @@ describe("readAloudVoiceFromAsset", () => {
       { id: "standard:Nora", name: "Nora", gender: "female", language: "en-US", kind: "standard" },
     ],
   ])("reads %o", (asset, voice) => {
-    expect(readAloudVoiceFromAsset(asset)).toEqual(voice);
+    expect(siriVoiceFromAsset(asset)).toEqual(voice);
   });
 
   it("skips voice families it doesn't know", () => {
     expect(
-      readAloudVoiceFromAsset({
+      siriVoiceFromAsset({
         name: "Fred",
         language: "en-US",
         assetKey: "en-US:compact:male:Fred",

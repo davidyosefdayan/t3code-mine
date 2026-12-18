@@ -27,7 +27,6 @@ export type SettingsPath =
   | "/settings/diffs"
   | "/settings/keybindings"
   | "/settings/snap-shot"
-  | "/settings/read-aloud"
   | "/settings/providers"
   | "/settings/tools"
   | "/settings/threads"
@@ -111,7 +110,6 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/diffs": msg("Diffs & pull requests"),
   "/settings/keybindings": msg("Keybindings"),
   "/settings/snap-shot": msg("SnapShots"),
-  "/settings/read-aloud": msg("Read aloud"),
   "/settings/providers": msg("Providers"),
   "/settings/threads": msg("Threads"),
   "/settings/browser": msg("Browser"),
@@ -156,8 +154,6 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
       "/settings/keybindings",
       "/settings/voice",
       "/settings/snap-shot",
-      // Personal build: Read aloud.
-      "/settings/read-aloud",
     ],
   },
   {
@@ -1244,25 +1240,6 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/snap-shot",
     targetId: "snap-shot-enabled",
   },
-  // Personal build: read aloud.
-  {
-    id: "read-aloud-voice",
-    title: "Read aloud voice",
-    to: "/settings/read-aloud",
-    searchTerms: ["text to speech tts speak listen kokoro male female british american"],
-  },
-  {
-    id: "read-aloud-speed",
-    title: "Read aloud speed",
-    to: "/settings/read-aloud",
-    searchTerms: ["text to speech tts playback rate faster slower"],
-  },
-  {
-    id: "read-aloud-model",
-    title: "Voice model",
-    to: "/settings/read-aloud",
-    searchTerms: ["text to speech tts kokoro download delete storage"],
-  },
   {
     id: "providers",
     title: msg("Providers"),
@@ -1762,7 +1739,6 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/chat": null,
   "/settings/diffs": null,
   "/settings/snap-shot": null,
-  "/settings/read-aloud": null,
   "/settings/keybindings": null,
   "/settings/providers": null,
   "/settings/threads": null,

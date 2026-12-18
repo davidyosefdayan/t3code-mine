@@ -56,8 +56,7 @@ export const ComposerStashBadge = memo(function ComposerStashBadge(props: {
         <ComposerBanner.Icon>
           <BookmarkIcon />
         </ComposerBanner.Icon>
-        {/* Personal build: just the icon and count when the Listen bar needs the room. */}
-        <ComposerBanner.Content className="@max-[28rem]/dock:hidden">
+        <ComposerBanner.Content>
           {gt({ context: "noun, saved prompts set aside for later" })`Stash`}
         </ComposerBanner.Content>
         <ComposerBanner.Actions>{count}</ComposerBanner.Actions>

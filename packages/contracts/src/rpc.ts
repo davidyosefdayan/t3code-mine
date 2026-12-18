@@ -463,12 +463,6 @@ import {
   SkillShareInput,
 } from "./skills.ts";
 import {
-  ServerReadAloudClip,
-  ServerReadAloudError,
-  ServerReadAloudSpeakInput,
-  ServerReadAloudVoices,
-} from "./readAloudVoice.ts";
-import {
   StorageCleanupReport,
   DatabaseReclaimError,
   DatabaseStorageStatus,
@@ -735,9 +729,6 @@ export const WS_METHODS = {
   serverRefreshUsageRates: "server.refreshUsageRates",
   // Personal build: where a weekly limit went, for Usage → Limits.
   serverGetUsageBreakdown: "server.getUsageBreakdown",
-  // Personal build: Siri voices for read aloud.
-  serverGetReadAloudVoices: "server.getReadAloudVoices",
-  serverReadAloudSpeak: "server.readAloudSpeak",
 
   workflowsSubscribe: "workflows.subscribe",
   workflowsCounts: "workflows.counts",
@@ -1963,18 +1954,6 @@ const WsSkillsDeleteRpc = Rpc.make(WS_METHODS.skillsDelete, {
   error: SkillLibraryRpcError,
 });
 
-// Personal build: Siri voices for read aloud.
-const WsServerGetReadAloudVoicesRpc = Rpc.make(WS_METHODS.serverGetReadAloudVoices, {
-  payload: Schema.Struct({}),
-  success: ServerReadAloudVoices,
-  error: EnvironmentAuthorizationError,
-});
-const WsServerReadAloudSpeakRpc = Rpc.make(WS_METHODS.serverReadAloudSpeak, {
-  payload: ServerReadAloudSpeakInput,
-  success: ServerReadAloudClip,
-  error: Schema.Union([ServerReadAloudError, EnvironmentAuthorizationError]),
-});
-
 const WsFilesystemGetMetadataRpc = Rpc.make(WS_METHODS.filesystemGetMetadata, {
   payload: FilesystemGetMetadataInput,
   success: FilesystemGetMetadataResult,
@@ -3136,7 +3115,7 @@ export const UpstreamWsRpcGroup = RpcGroup.make(
 
 /**
  * Personal build: the fork's own methods (Skills page, Usage → Limits
- * breakdown, Siri voices for read aloud). They live in their own group so the server can build their
+ * breakdown). They live in their own group so the server can build their
  * handlers apart from upstream's: one handler object for every method
  * exceeds TypeScript's instantiation depth.
  */
@@ -3147,8 +3126,6 @@ export const ForkWsRpcGroup = RpcGroup.make(
   WsSkillsSetEnabledRpc,
   WsSkillsShareRpc,
   WsSkillsDeleteRpc,
-  WsServerGetReadAloudVoicesRpc,
-  WsServerReadAloudSpeakRpc,
 ).middleware(RpcScopeAuthorization);
 
 export const WsRpcGroup = UpstreamWsRpcGroup.merge(ForkWsRpcGroup);

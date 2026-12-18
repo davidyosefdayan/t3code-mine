@@ -8,8 +8,8 @@ import {
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
 
-import { listSiriVoices, speakWithSiri } from "../readAloud/ReadAloudVoice.ts";
 import type { SpeechSynthesisPart } from "./CloudSpeech.ts";
+import { listSiriVoices, speakWithSiri } from "./siriTts.ts";
 import { speechSentenceSpans, streamingMp3Encoder } from "./synthesisAudio.ts";
 
 export const SIRI_MODEL_ID = "siri";
@@ -83,7 +83,7 @@ export function siriStream(
             catch: fail,
           }).pipe(
             Effect.map((clip): SpeechSynthesisPart[] => {
-              const { pcm, mp3 } = encoder.push(Buffer.from(clip.pcm, "base64"));
+              const { pcm, mp3 } = encoder.push(clip.pcm);
               const part = {
                 pcm,
                 rate: SIRI_RATE,

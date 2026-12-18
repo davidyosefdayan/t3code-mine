@@ -3,7 +3,6 @@ import { readAloudController } from "../../speech/readAloud";
 import { setReadAloudRevealer } from "../../speech/readAloudHighlight";
 import { readAloudSourceAt } from "../../speech/readAloudHighlight";
 import { toastReadAloudError } from "./ReadAloudButton";
-import { useReadAloudReveal } from "~/readAloud/useReadAloudReveal";
 import { T, useGT, useMessages, Var } from "gt-react";
 import type { SideThreadOpenIntent } from "@t3tools/client-runtime/side-thread";
 import type { ThreadRunSummary } from "@t3tools/client-runtime/state/models";
@@ -1012,13 +1011,6 @@ const ConversationTimeline = memo(function ConversationTimeline({
         })
       : null,
     viewport: timelineViewportElement,
-    onManualNavigation: navigateTimeline,
-  });
-  // Personal build: the Listen bar's "show" scrolls here (readAloud/useReadAloudReveal.ts).
-  useReadAloudReveal({
-    rows,
-    listRef,
-    enabled: true,
     onManualNavigation: navigateTimeline,
   });
   const [findListReady, setFindListReady] = useState(false);

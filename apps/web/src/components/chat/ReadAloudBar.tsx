@@ -1,7 +1,7 @@
 import { READ_ALOUD_SPEEDS } from "@t3tools/contracts";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { useGT } from "gt-react";
-import { ArrowDownIcon, ArrowUpIcon, PauseIcon, PlayIcon, SquareIcon } from "lucide-react";
+import { LocateFixedIcon, PauseIcon, PlayIcon, SquareIcon } from "lucide-react";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { useOwnerWindow } from "~/lib/ownerWindow";
 import { updateClientSettings, useClientSettings } from "../../hooks/useSettings";
@@ -11,7 +11,6 @@ import {
   returnToReadAloud,
   subscribeReadAloudAway,
 } from "../../speech/readAloudHighlight";
-import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
@@ -73,19 +72,16 @@ export function ReadAloudBar() {
             </span>
           </ComposerBanner.Content>
           <ComposerBanner.Actions className="flex-nowrap">
-            {away ? (
-              <Badge
-                variant="info"
-                size="control"
-                render={<button type="button" onClick={returnToReadAloud} />}
-              >
-                {away === "above" ? <ArrowUpIcon /> : <ArrowDownIcon />}
-                {gt`Jump to current`}
-              </Badge>
-            ) : null}
             <div className="flex w-12 items-center">
               <VoiceWaveform level={paused ? 0 : level} />
             </div>
+            {/* Personal build: a quiet button right of the waveform, not a tinted badge before it. */}
+            {away ? (
+              <Button size="xs" variant="ghost-muted" onClick={returnToReadAloud}>
+                <LocateFixedIcon />
+                {gt`Jump to current`}
+              </Button>
+            ) : null}
             {/* As wide as the widest speed, so picking one never moves the waveform. */}
             <div className="flex w-18 justify-end">
               <Select
