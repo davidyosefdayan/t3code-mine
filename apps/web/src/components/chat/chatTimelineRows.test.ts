@@ -313,6 +313,18 @@ describe("deriveChatTimelineRows", () => {
     );
   });
 
+  it("keeps what the agent said as a step while your steer waits to be read", () => {
+    const unread = { ...user("more", 4, runA, "steer"), status: "pending" as const };
+    const items = [
+      user("ask", 0, runA),
+      command("build", 1, runA, "make build"),
+      assistant("narrate", 3, runA, "Turning animations on and retrying:"),
+      unread,
+    ];
+    const rows = shape(rowsFor(items, { working: runA }));
+    expect(rows).not.toContain("answer: Turning animations on and retrying:");
+  });
+
   it("keeps a steer the agent hasn't read at the bottom, under the typing bubble", () => {
     const unread = { ...user("more", 4, runA, "steer"), status: "pending" as const };
     const items = [user("ask", 0, runA), command("build", 1, runA, "make build"), unread];

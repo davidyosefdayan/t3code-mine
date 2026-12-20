@@ -114,16 +114,23 @@ function chatAnswers(input: ChatTimelineRowsInput, entries: ReadonlyArray<Timeli
 }
 
 /**
- * What the agent last said before you steered it: Claude and Codex read a steer between
+ * What the agent last said before a steer it read: Claude and Codex read a steer between
  * steps, so that message was finished and the agent saw all of it. It reads as a reply.
+ * An unread steer only sits where it was sent; the line before it ("Retrying:") is still
+ * mid-step, so it stays a step.
  */
 function repliesBeforeSteers(entries: ReadonlyArray<TimelineEntry>): ReadonlySet<string> {
   const ids = new Set<string>();
   let lastReply: string | null = null;
   for (const entry of entries) {
     if (entry.kind === "work" && entry.entry.itemType === "reasoning") continue;
+    if (
+      entry.kind === "message" &&
+      isUnreadSteerMessage(entry.message, entry.projectedItem?.item.status)
+    )
+      continue;
     if (entry.kind === "message" && entry.message.role === "assistant") {
-      lastReply = entry.message.id;
+      lastReply = entry.message.text.trimEnd().endsWith(":") ? null : entry.message.id;
       continue;
     }
     if (
