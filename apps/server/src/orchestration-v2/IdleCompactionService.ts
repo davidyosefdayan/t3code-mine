@@ -23,6 +23,7 @@ import * as ServerSettings from "../serverSettings.ts";
 import { BackgroundCompactions } from "./BackgroundCompactionService.ts";
 import { idleCompactionWindow } from "./IdleCompaction.ts";
 import * as Orchestrator from "./Orchestrator.ts";
+import * as ProviderTurnControlService from "./ProviderTurnControlService.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 
 // Personal build: the longest prompt cache Claude reports. Threads whose last run ended
@@ -44,6 +45,9 @@ export const make = Effect.gen(function* () {
   const settings = yield* ServerSettings.ServerSettingsService;
   const scheduledTasks = yield* ScheduledTaskService.ScheduledTaskService;
   const backgroundCompactions = yield* BackgroundCompactions;
+  const turnControl = yield* Effect.serviceOption(
+    ProviderTurnControlService.ProviderTurnControlServiceV2,
+  );
 
   /** When the scheduled task that sent this run fires again in the same session, or null. */
   const nextScheduledRunMs = Effect.fn("IdleCompactionService.nextScheduledRunMs")(function* (
@@ -279,6 +283,22 @@ export const make = Effect.gen(function* () {
   const start = Effect.fn("IdleCompactionService.start")(function* () {
     // Keyed by thread: a newer completed run replaces the waiting timer.
     const timers = yield* FiberMap.make<ThreadId>();
+    // Personal build: a chat's compact limit changed mid-turn reaches its running process now.
+    const compactWindows = new Map<ThreadId, number | null>();
+    const applyCompactWindow = (threadId: ThreadId, window: number | null) => {
+      if (Option.isNone(turnControl)) return Effect.void;
+      const known = compactWindows.get(threadId);
+      compactWindows.set(threadId, window);
+      if (known === window) return Effect.void;
+      return turnControl.value.applyAutoCompactWindow({ threadId, autoCompactWindow: window }).pipe(
+        Effect.catchCause((cause) =>
+          Effect.logWarning("compact limit could not reach the running process", {
+            threadId,
+            cause,
+          }),
+        ),
+      );
+    };
     yield* forkParked(
       Stream.runForEach(orchestrator.streamDomainEvents, (event) =>
         event.type === "run.updated" && event.payload.status === "completed"
@@ -287,7 +307,9 @@ export const make = Effect.gen(function* () {
                 FiberMap.run(timers, event.threadId, compactWhenDue(event.threadId, event.payload)),
               ),
             )
-          : Effect.void,
+          : event.type === "thread.metadata-updated"
+            ? applyCompactWindow(event.threadId, event.payload.autoCompactWindow ?? null)
+            : Effect.void,
       ),
     );
     // Personal build: timers live in memory, so re-arm threads whose cache may still be warm.

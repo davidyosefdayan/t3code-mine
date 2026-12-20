@@ -90,6 +90,16 @@ export interface ProviderTurnControlServiceV2Shape {
     | ProviderSessionManager.ProviderSessionManagerV2Error
     | ProviderAdapter.ProviderAdapterError
   >;
+  /** Personal build: hands a chat's changed compact limit to its running provider process. */
+  readonly applyAutoCompactWindow: (input: {
+    readonly threadId: ThreadId;
+    readonly autoCompactWindow: number | null;
+  }) => Effect.Effect<
+    void,
+    | ProjectionStore.ProjectionStoreV2Error
+    | ProviderSessionManager.ProviderSessionManagerV2Error
+    | ProviderAdapter.ProviderAdapterError
+  >;
   readonly interruptAndAwaitTerminal: (input: {
     readonly threadId: ThreadId;
     readonly providerSessionId: ProviderSessionId;
@@ -273,6 +283,23 @@ export const layer: Layer.Layer<
         if (Option.isNone(session) || session.value.applyThreadTitle === undefined) return;
         yield* session.value.applyThreadTitle({ providerThread, title: input.title });
       }),
+      applyAutoCompactWindow: Effect.fn("ProviderTurnControlService.applyAutoCompactWindow")(
+        function* (input) {
+          const { thread, providerThreads } = yield* projections.getThreadRecords(input.threadId, [
+            "providerThreads",
+          ]);
+          const providerThread = providerThreads.find(
+            (candidate) => candidate.id === thread.activeProviderThreadId,
+          );
+          if (!providerThread?.providerSessionId) return;
+          const session = yield* sessions.get(providerThread.providerSessionId);
+          if (Option.isNone(session) || session.value.applyAutoCompactWindow === undefined) return;
+          yield* session.value.applyAutoCompactWindow({
+            providerThread,
+            autoCompactWindow: input.autoCompactWindow,
+          });
+        },
+      ),
       interrupt: Effect.fn("ProviderTurnControlService.interrupt")(
         function* (input) {
           const loaded = yield* load({ ...input, operation: "interrupt" });

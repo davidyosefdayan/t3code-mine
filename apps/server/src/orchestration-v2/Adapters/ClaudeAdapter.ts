@@ -5813,7 +5813,8 @@ interface ActiveClaudeTurnContext {
   input: ProviderAdapter.ProviderAdapterTurnInput;
   // Loaded at turn start; a catalog refresh applies from the next turn.
   readonly modelCatalog: ClaudeModelCatalog;
-  readonly autoCompactWindow: string;
+  // Personal build: changes when the chat's compact limit changes mid-turn.
+  autoCompactWindow: string;
   readonly canPrepareCompaction: Deferred.Deferred<boolean>;
   nativeThreadId: string;
   readonly nativeTurnId: string;
@@ -17582,6 +17583,30 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             );
             if (live === undefined) return;
             yield* applySessionTitle(live.query, live.nativeThreadId, title);
+          }),
+          applyAutoCompactWindow: Effect.fn("ClaudeAdapter.applyAutoCompactWindow")(function* ({
+            providerThread,
+            autoCompactWindow,
+          }) {
+            const live = Option.getOrUndefined(
+              yield* liveQueryForThread(providerThread).pipe(Effect.option),
+            );
+            const turn = yield* Ref.get(activeTurn);
+            // Without a running turn, the next turn's start applies it.
+            if (live === undefined || turn === null || turn.nativeThreadId !== live.nativeThreadId)
+              return;
+            const input = {
+              ...turn.input,
+              appThread: { ...turn.input.appThread, autoCompactWindow },
+            };
+            yield* applyCompactWindowLive(live, input);
+            turn.input = input;
+            turn.autoCompactWindow = yield* resolveAutoCompactWindow(
+              live.settingsCwd,
+              input.modelSelection,
+              live.launchArgSettings,
+              autoCompactWindow,
+            );
           }),
           mcpSignIn: {
             start: Effect.fn("ClaudeAdapter.mcpSignIn.start")(function* ({

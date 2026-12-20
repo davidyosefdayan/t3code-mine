@@ -996,6 +996,11 @@ export interface ProviderAdapterSessionRuntime {
     readonly providerThread: OrchestrationV2ProviderThread;
     readonly title: string;
   }) => Effect.Effect<void, ProviderAdapterError>;
+  /** Personal build: a chat's compact limit changed while its process runs; otherwise the next turn applies it. */
+  readonly applyAutoCompactWindow?: (input: {
+    readonly providerThread: OrchestrationV2ProviderThread;
+    readonly autoCompactWindow: number | null;
+  }) => Effect.Effect<void, ProviderAdapterError>;
   readonly stopTask?: (input: {
     readonly providerThread: OrchestrationV2ProviderThread;
     readonly taskId: string;
