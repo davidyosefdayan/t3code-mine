@@ -113,6 +113,32 @@ function chatAnswers(input: ChatTimelineRowsInput, entries: ReadonlyArray<Timeli
   return { terminalIds, isAnswer };
 }
 
+/**
+ * What the agent last said before you steered it: Claude and Codex read a steer between
+ * steps, so that message was finished and the agent saw all of it. It reads as a reply.
+ */
+function repliesBeforeSteers(entries: ReadonlyArray<TimelineEntry>): ReadonlySet<string> {
+  const ids = new Set<string>();
+  let lastReply: string | null = null;
+  for (const entry of entries) {
+    if (entry.kind === "work" && entry.entry.itemType === "reasoning") continue;
+    if (entry.kind === "message" && entry.message.role === "assistant") {
+      lastReply = entry.message.id;
+      continue;
+    }
+    if (
+      lastReply !== null &&
+      entry.kind === "message" &&
+      entry.message.role === "user" &&
+      (entry.message.inputIntent === "steer" ||
+        entry.message.inputIntent === "promoted_queued_to_steer")
+    )
+      ids.add(lastReply);
+    lastReply = null;
+  }
+  return ids;
+}
+
 function isMessageToUser(row: Extract<Row, { kind: "message" }>): boolean {
   return row.message.id.startsWith(MESSAGE_TO_USER_ID_PREFIX);
 }
@@ -179,10 +205,33 @@ export function deriveChatTimelineRows(
   const upstreamRows = deriveMessagesTimelineRows(input, resolve);
   const zen = input.toolCallVisibility === "zen";
   const { terminalIds, isAnswer } = chatAnswers(input, input.timelineEntries);
+  const beforeSteer = repliesBeforeSteers(input.timelineEntries);
   const onRail = openedFoldRowIds(upstreamRows, input, resolve);
-  const liveStart = input.isWorking ? upstreamRows.findIndex((row) => row.kind === "working") : -1;
+  const unsettledRunId = deriveUnsettledRunId(input.latestRun ?? null, input.runningRunId ?? null);
+  const workingIndex = input.isWorking
+    ? upstreamRows.findIndex((row) => row.kind === "working")
+    : -1;
+  // Upstream starts the live part after the turn's latest notice ("Delegated task finished"),
+  // so a notice mid-turn dropped everything before it off the rail. The live turn starts at
+  // your message that started the running run; a run with none (a wake) keeps upstream's start.
+  const turnStartIndex = upstreamRows.findLastIndex(
+    (row) =>
+      row.kind === "message" &&
+      row.message.role === "user" &&
+      row.message.inputIntent !== "steer" &&
+      row.message.inputIntent !== "promoted_queued_to_steer",
+  );
+  const turnStart = upstreamRows[turnStartIndex];
+  const liveStart =
+    workingIndex >= 0 &&
+    unsettledRunId !== null &&
+    turnStart?.kind === "message" &&
+    turnStart.message.runId === unsettledRunId &&
+    turnStartIndex + 1 < workingIndex
+      ? turnStartIndex + 1
+      : workingIndex;
   // Each turn's live steps start open; the set records a fold you closed.
-  const workRowId = `chat-work:${deriveUnsettledRunId(input.latestRun ?? null, input.runningRunId ?? null) ?? "runless"}`;
+  const workRowId = `chat-work:${unsettledRunId ?? "runless"}`;
   const isOpen = (id: string) => !(input.expandedWorkGroupIds?.has(id) ?? false);
   let stepsOpen = isOpen(workRowId);
   // A message you send mid-turn ends one working stretch; the agent's reply to it starts the next.
@@ -205,24 +254,30 @@ export function deriveChatTimelineRows(
       unreadSteers.push(row);
       continue;
     }
-    if (inLiveTurn && row.kind === "working") {
+    const working = upstreamRows[workingIndex];
+    if (index === liveStart && working?.kind === "working") {
       stretchIndex = rows.length;
       turnHeaderIndex = rows.length;
       rows.push({
         kind: "chat-work",
         id: workRowId,
-        createdAt: row.createdAt,
+        createdAt: working.createdAt,
         label: resolve(msg("Working for")),
         expanded: stepsOpen,
-        compacting: row.compacting === true,
+        compacting: working.compacting === true,
       });
-      continue;
+      if (row.kind === "working") continue;
     }
+    if (inLiveTurn && row.kind === "working") continue;
     if (inLiveTurn && row.kind === "context-compaction" && row.active) compacting = true;
     if (row.kind === "message" && row.message.role === "assistant") {
       if (isMessageToUser(row)) {
         rows.push(asBubble(row, "to-user"));
-      } else if (zen || (inLiveTurn ? isAnswer(row.message) : terminalIds.has(row.message.id))) {
+      } else if (
+        zen ||
+        beforeSteer.has(row.message.id) ||
+        (inLiveTurn ? isAnswer(row.message) : terminalIds.has(row.message.id))
+      ) {
         rows.push(asBubble(row, "answer"));
       } else if (inLiveTurn) {
         if (stepsOpen) rows.push({ ...row, chatStep: true });
@@ -233,7 +288,10 @@ export function deriveChatTimelineRows(
     }
     if (inLiveTurn && stretchIndex >= 0 && row.kind === "message" && row.message.role === "user") {
       const stretch = rows[stretchIndex];
-      if (stretch?.kind === "chat-work") {
+      // A stretch with nothing in it (you sent two messages in a row) shows no line at all.
+      if (stretch?.kind === "chat-work" && stretchIndex === rows.length - 1) {
+        rows.pop();
+      } else if (stretch?.kind === "chat-work") {
         rows[stretchIndex] = {
           ...stretch,
           label: resolve(msg("Worked for")),

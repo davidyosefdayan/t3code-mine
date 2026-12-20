@@ -44,7 +44,7 @@ const user = (
   id: string,
   second: number,
   runId: RunId,
-  inputIntent: "turn_start" | "steer" = "turn_start",
+  inputIntent: "turn_start" | "steer" | "promoted_queued_to_steer" = "turn_start",
 ): OrchestrationV2TurnItem => ({
   ...base(id, second, runId),
   type: "user_message",
@@ -256,6 +256,61 @@ describe("deriveChatTimelineRows", () => {
       "  work-live: live-activity-row",
       "typing",
     ]);
+  });
+
+  it("shows no empty working line between two messages you send in a row", () => {
+    const items = [
+      user("ask", 0, runA),
+      command("build", 1, runA, "make build"),
+      assistant("explain", 3, runA, "Here is the plain version."),
+      user("more", 4, runA, "steer"),
+      thought("think", 5, runA),
+      user("again", 6, runA, "steer"),
+      user("third", 7, runA, "steer"),
+      command("tests", 8, runA, "vp test run", true),
+    ];
+    expect(shape(rowsFor(items, { working: runA }))).toEqual([
+      "user: ask",
+      "live: Worked for",
+      "  work: build",
+      "answer: Here is the plain version.",
+      "user: more",
+      "live: Worked for",
+      "  work: think",
+      "user: again",
+      "user: third",
+      "live: Working for",
+      "  work-live: live-activity-row",
+      "typing",
+    ]);
+  });
+
+  it("keeps the whole running turn on its rail when a notice lands mid-turn", () => {
+    const items = [
+      user("ask", 0, runA),
+      command("ls", 1, runA),
+      assistant("n1", 2, runA, "Looking."),
+      command("build", 8, runA, "make"),
+      notification("done", 9, runA),
+      command("next", 10, runA, "make test", true),
+    ];
+    const rows = shape(rowsFor(items, { working: runA }));
+    expect(rows.slice(0, 3)).toEqual(["user: ask", "live: Working for", "  work: ls"]);
+  });
+
+  it("shows what the agent said just before your steer as a reply, not a step", () => {
+    const items = [
+      user("ask", 0, runA),
+      command("build", 1, runA, "make build"),
+      assistant("explain", 3, runA, "Here is the plain version."),
+      user("more", 4, runA, "steer"),
+      command("tests", 5, runA, "vp test run", true),
+    ];
+    const rows = shape(rowsFor(items, { working: runA }));
+    expect(rows).toContain("answer: Here is the plain version.");
+    expect(rows.indexOf("answer: Here is the plain version.")).toBeLessThan(
+      rows.indexOf("user: more"),
+    );
   });
 
   it("keeps a steer the agent hasn't read at the bottom, under the typing bubble", () => {
