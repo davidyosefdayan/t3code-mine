@@ -559,9 +559,9 @@ function SidebarRestoreEdge({
           wrapper.dataset.sidebarDragState = restorePending ? "expanded" : "collapsed";
         }
         const width = clampSidebarWidth(nextWidth, options);
-        container.style.left = restorePending
-          ? "var(--app-rail-width, 0px)"
-          : `calc(var(--app-rail-width, 0px) - ${width}px)`;
+        // It grows from the rail's edge the whole way: jumping out from behind the rail at the
+        // threshold left the panel's fixed photo unrepainted over the jump in the desktop app.
+        container.style.left = "var(--app-rail-width, 0px)";
         for (const element of [container, gap]) {
           element.style.width = `${restorePending || element === container ? width : 0}px`;
           element.style.transitionDuration = "0ms";
