@@ -3348,6 +3348,18 @@ html[data-theme-backdrop] [data-variant="inset"] [data-slot="sidebar-inner"] {
     background: linear-gradient(var(--panel-tint), var(--panel-tint)), var(--panel-photo);
   }
 }
+/* Chromium doesn't repaint a fixed background when its box moves, so a list dragged out from
+   behind the rail showed the sharp photo through it until release. A different layer list
+   while it's out forces a full repaint at that moment. */
+html[data-theme-backdrop]
+  [data-sidebar-drag-state="expanded"]
+  [data-variant="inset"]
+  [data-slot="sidebar-inner"]::before {
+  background-image:
+    linear-gradient(var(--panel-tint), var(--panel-tint)),
+    var(--theme-panel-photo, var(--theme-background-image)),
+    linear-gradient(transparent, transparent);
+}
 /* Readable over any photo, at any panel opacity: like Acrylic's luminosity layer, the list
    and chat keep the photo's colors but clamp its brightness to a band (light in light mode,
    dark in dark mode). Text on it uses one lightness per mode that passes 4.5:1 against both
