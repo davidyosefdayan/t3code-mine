@@ -322,7 +322,7 @@ describe("deriveChatTimelineRows", () => {
       "  work: build",
       "  thinking: live-activity-row",
       "typing",
-      "user: more",
+      "user: more:waiting",
     ]);
   });
 

@@ -251,7 +251,9 @@ export function deriveChatTimelineRows(
     if (row.kind === "turn-fold") turnHeaderIndex = rows.length;
     const inLiveTurn = liveStart >= 0 && index >= liveStart;
     if (inLiveTurn && isUnreadSteer(row)) {
-      unreadSteers.push(row);
+      // Its own key: once read it is a new row in its place, not this one moved. The list
+      // keeps rows by key, and a keyed row jumping up drew both copies, one over the other.
+      unreadSteers.push({ ...row, id: `${row.id}:waiting` });
       continue;
     }
     const working = upstreamRows[workingIndex];
