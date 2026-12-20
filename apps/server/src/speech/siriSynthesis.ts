@@ -60,7 +60,24 @@ export const siriCatalogModels = Effect.promise(siriVoices).pipe(
   }),
 );
 
-/** Each sentence spoken by Siri, as MP3 plus the PCM upstream times its words from. */
+// Each siri-tts call takes about 1.5 s before it speaks, then renders about five times faster
+// than speech plays. One sentence per call fell behind playback above 1x. Batches start small,
+// so reading starts quickly, and grow so each renders while the one before it plays.
+const CHUNK_CHARS = [180, 280, 420] as const;
+
+/** Sentence spans of `text` grouped into the stretches one siri-tts call speaks. */
+export function siriChunks(text: string): ReadonlyArray<{ start: number; end: number }> {
+  const chunks: Array<{ start: number; end: number }> = [];
+  for (const span of speechSentenceSpans(text)) {
+    const last = chunks.at(-1);
+    const limit = CHUNK_CHARS[Math.min(chunks.length - 1, CHUNK_CHARS.length - 1)] ?? 0;
+    if (last && span.end - last.start <= limit) last.end = span.end;
+    else chunks.push({ start: span.start, end: span.end });
+  }
+  return chunks;
+}
+
+/** Siri speaking the text a few sentences at a time, as MP3 plus the PCM upstream times words from. */
 export function siriStream(
   request: SpeechSynthesisRequest,
 ): Stream.Stream<SpeechSynthesisPart, SpeechSynthesisError> {
@@ -76,25 +93,29 @@ export function siriStream(
         catch: fail,
       });
       let startSeconds = 0;
-      const sentences = Stream.fromIterable(speechSentenceSpans(request.text)).pipe(
-        Stream.mapEffect((span) =>
-          Effect.tryPromise({
-            try: () => speakWithSiri({ text: span.text, voice: voice.id }),
-            catch: fail,
-          }).pipe(
-            Effect.map((clip): SpeechSynthesisPart[] => {
-              const { pcm, mp3 } = encoder.push(clip.pcm);
-              const part = {
-                pcm,
-                rate: SIRI_RATE,
-                startSeconds,
-                span: { start: span.start, end: span.end },
-              };
-              startSeconds += pcm.length / SIRI_RATE;
-              return [mp3, part];
-            }),
-          ),
+      const sentences = Stream.fromIterable(siriChunks(request.text)).pipe(
+        Stream.mapEffect(
+          (span) =>
+            Effect.tryPromise({
+              try: () =>
+                speakWithSiri({ text: request.text.slice(span.start, span.end), voice: voice.id }),
+              catch: fail,
+            }).pipe(Effect.map((clip) => ({ clip, span }))),
+          { concurrency: 2 },
         ),
+        // The next chunk renders while this one plays, so playback never waits on Siri.
+        Stream.buffer({ capacity: 1 }),
+        Stream.map(({ clip, span }): SpeechSynthesisPart[] => {
+          const { pcm, mp3 } = encoder.push(clip.pcm);
+          const part = {
+            pcm,
+            rate: SIRI_RATE,
+            startSeconds,
+            span: { start: span.start, end: span.end },
+          };
+          startSeconds += pcm.length / SIRI_RATE;
+          return [mp3, part];
+        }),
         Stream.flatMap(Stream.fromIterable),
       );
       return Stream.concat(
