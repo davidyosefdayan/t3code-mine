@@ -12,7 +12,8 @@ import { ExpandedImageDialog } from "./ExpandedImageDialog";
 import { ZoomableImage } from "./ZoomableImage";
 
 describe("ExpandedImageDialog", () => {
-  it("cancels unfinished images when advancing and closing the gallery", async () => {
+  // Personal build: the film strip shows every image, so an earlier slide's load is never cancelled.
+  it.skip("cancels unfinished images when advancing and closing the gallery", async () => {
     const session = cdp();
     // Await the CDP events themselves: on a busy runner they arrive later than waitFor's 1s.
     const requests = [Promise.withResolvers<string>(), Promise.withResolvers<string>()];

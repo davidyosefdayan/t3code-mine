@@ -91,6 +91,7 @@ function AttachPreviewFileButton(props: {
 
 const FILM_STRIP_RESERVED_HEIGHT = 200;
 const TOP_BAR_RESERVED_HEIGHT = 110;
+const DRAW_TOOLBAR_HEIGHT = 48;
 
 const EXPANDED_MEDIA_STATE_CLASS_NAME =
   "flex aspect-auto h-48 min-h-0 w-[min(var(--media-width),32rem)] flex-col items-center justify-center gap-3 rounded-lg border border-white/10 bg-black p-6 text-center text-sm text-white shadow-2xl";
@@ -325,7 +326,10 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
         <DialogTitle className="sr-only">
           {isVideo ? gt`Expanded video preview` : gt`Expanded image preview`}
         </DialogTitle>
-        <div className="flex h-10 shrink-0 items-center gap-3 text-white" onClick={closeOnBackdrop}>
+        <div
+          className="flex h-10 shrink-0 items-center gap-3 px-1 text-white"
+          onClick={closeOnBackdrop}
+        >
           {hasGallery ? (
             <span className="shrink-0 text-xs tabular-nums text-white/55">
               {index + 1} / {imageCount}
@@ -416,7 +420,10 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
           </div>
         </div>
         <div
-          className="relative my-3 flex min-h-0 flex-1 items-center justify-center"
+          className={cn(
+            "relative my-3 flex min-h-0 flex-1 items-center justify-center",
+            editing && "pt-12",
+          )}
           onClick={closeOnBackdrop}
         >
           {hasGallery && (
@@ -463,7 +470,11 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
                   src={image.src}
                   name={item.name}
                   mimeType={itemMimeType(item)}
-                  reservedHeight={hasGallery ? FILM_STRIP_RESERVED_HEIGHT : TOP_BAR_RESERVED_HEIGHT}
+                  reservedHeight={
+                    // Drawing puts its toolbar above the image, so the image gives up that room.
+                    (hasGallery ? FILM_STRIP_RESERVED_HEIGHT : TOP_BAR_RESERVED_HEIGHT) +
+                    (editing ? DRAW_TOOLBAR_HEIGHT : 0)
+                  }
                   onError={() => {
                     setFailedImageSrc(image.src);
                     setEditing(false);
