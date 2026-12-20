@@ -407,6 +407,13 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: ["blur frosted photo background thread list chat"],
   },
   {
+    // Personal build.
+    id: "setting-frame-tint",
+    title: msg("Frame tint"),
+    to: "/settings/appearance",
+    searchTerms: ["rail top bar tint color readability photo background"],
+  },
+  {
     id: "diff-color-scheme",
     title: msg("Diff colors"),
     to: "/settings/diffs",

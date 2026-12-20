@@ -109,6 +109,10 @@ function startClientAppearance(): void {
     if (previous?.panelBlur !== settings.panelBlur) {
       root.style.setProperty("--panel-blur", `${settings.panelBlur}px`);
     }
+    if (previous?.frameTint !== settings.frameTint) {
+      if (settings.frameTint === null) root.style.removeProperty("--theme-backdrop-tint-mix");
+      else root.style.setProperty("--theme-backdrop-tint-mix", `${settings.frameTint}%`);
+    }
     if (
       previous?.fontFamilySans !== settings.fontFamilySans ||
       previous.fontFamilyCode !== settings.fontFamilyCode ||

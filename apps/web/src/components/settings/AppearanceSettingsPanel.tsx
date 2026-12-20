@@ -8,8 +8,10 @@ import {
   type EffortDisplay,
   type EnvironmentIdentificationMode,
   MAX_APPEARANCE_CONTRAST,
+  MAX_FRAME_TINT,
   MAX_PANEL_BLUR,
   MAX_PANEL_OPACITY,
+  MIN_FRAME_TINT,
   MIN_PANEL_BLUR,
   MIN_PANEL_OPACITY,
   MAX_PANEL_ANIMATION_DURATION_MS,
@@ -112,6 +114,8 @@ export function AppearanceSettingsPanel() {
   const [isImportThemeOpen, setIsImportThemeOpen] = useState(false);
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
+  // Unset, each appearance keeps its own tint (index.css), so the slider shows that one.
+  const frameTint = settings.frameTint ?? (resolvedTheme === "dark" ? 50 : 35);
   const environmentStageLabel = useEnvironmentStageLabel();
   const environmentStageVariant = resolveSidebarStageBackdropVariant(environmentStageLabel);
   const environmentIdentificationOptionList =
@@ -267,6 +271,50 @@ export function AppearanceSettingsPanel() {
                 }
                 type="range"
                 value={settings.panelOpacity}
+              />
+            </div>
+          }
+        />
+        <SettingsRow
+          {...searchableSetting("setting-frame-tint")}
+          description={gt`On themes with a photo, how much of the theme's color covers the photo behind the top bar and rail. Higher is easier to read.`}
+          resetAction={
+            settings.frameTint !== null ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset frame tint to default`}
+                onClick={() => updateSettings({ frameTint: null })}
+              />
+            ) : null
+          }
+          control={
+            <div className="flex w-full items-center gap-3 sm:w-52">
+              <output
+                className="min-w-12 rounded-md bg-muted px-2 py-1 text-center font-mono text-xs font-medium tabular-nums text-foreground"
+                htmlFor="frame-tint"
+              >
+                {frameTint}%
+              </output>
+              <input
+                aria-label={gt`Frame tint`}
+                className="settings-slider min-w-0 flex-1"
+                id="frame-tint"
+                max={MAX_FRAME_TINT}
+                min={MIN_FRAME_TINT}
+                onChange={(event) => {
+                  const next = Number(event.currentTarget.value);
+                  if (Number.isInteger(next) && next >= MIN_FRAME_TINT && next <= MAX_FRAME_TINT) {
+                    updateSettings({ frameTint: next });
+                  }
+                }}
+                step={5}
+                style={
+                  {
+                    "--settings-slider-progress": `${frameTint}%`,
+                    "--settings-slider-fill-offset": `${0.5 - frameTint / MAX_FRAME_TINT}rem`,
+                  } as CSSProperties
+                }
+                type="range"
+                value={frameTint}
               />
             </div>
           }

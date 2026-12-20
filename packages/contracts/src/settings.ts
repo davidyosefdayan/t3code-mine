@@ -191,6 +191,13 @@ export const PanelBlur = Schema.Int.check(
   Schema.isBetween({ minimum: MIN_PANEL_BLUR, maximum: MAX_PANEL_BLUR }),
 );
 export type PanelBlur = typeof PanelBlur.Type;
+// Personal build: how much of the theme's color covers the photo behind the top bar and rail.
+export const MIN_FRAME_TINT = 0;
+export const MAX_FRAME_TINT = 100;
+export const FrameTint = Schema.Int.check(
+  Schema.isBetween({ minimum: MIN_FRAME_TINT, maximum: MAX_FRAME_TINT }),
+);
+export type FrameTint = typeof FrameTint.Type;
 export const MIN_PANEL_ANIMATION_DURATION_MS = 0;
 export const MAX_PANEL_ANIMATION_DURATION_MS = 400;
 export const PanelAnimationDurationMs = Schema.Int.check(
@@ -468,6 +475,8 @@ export const ClientSettingsSchema = Schema.Struct({
   loadBalancingWeights: LoadBalancingWeights.pipe(Schema.withDecodingDefault(Effect.succeed({}))),
   panelOpacity: PanelOpacity.pipe(Schema.withDecodingDefault(Effect.succeed(75))),
   panelBlur: PanelBlur.pipe(Schema.withDecodingDefault(Effect.succeed(4))),
+  // Null keeps each appearance's own tint (index.css).
+  frameTint: Schema.NullOr(FrameTint).pipe(Schema.withDecodingDefault(Effect.succeed(null))),
   // Personal build: command palette rows pinned to the top bar, by row value and title.
   pinnedQuickActions: Schema.Array(PinnedQuickAction).pipe(
     Schema.withDecodingDefault(
