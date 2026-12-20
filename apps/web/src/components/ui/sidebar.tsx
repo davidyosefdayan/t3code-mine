@@ -545,46 +545,32 @@ function SidebarRestoreEdge({
     const sidebar = wrapper?.querySelector<HTMLElement>('[data-slot="sidebar"][data-side="left"]');
     const container = sidebar?.querySelector<HTMLElement>('[data-slot="sidebar-container"]');
     const gap = sidebar?.querySelector<HTMLElement>('[data-slot="sidebar-gap"]');
-    const inner = container?.querySelector<HTMLElement>('[data-slot="sidebar-inner"]');
-    if (!wrapper || !container || !gap || !inner) return null;
-    const chat = wrapper.querySelector<HTMLElement>('[data-slot="sidebar-inset"]');
+    if (!wrapper || !container || !gap) return null;
     let restorePending = false;
-    // The list pushes the chat aside from the first pixel, as an open list does, and is cut to
-    // the pointer at its full shape: squeezed, its corners went square and its border ran past
-    // the chat's corners. While it is narrower than its corner, the chat's corners finish the
-    // curve the list's began, so the two read as one panel.
-    const corner = parseFloat(getComputedStyle(inner).borderTopLeftRadius) || 0;
-    inner.style.minWidth = `${corner * 2}px`;
-    container.style.overflow = "clip";
-    container.style.setProperty("overflow-clip-margin", "1px");
-    const setWidth = (value: number) => {
-      wrapper.dataset.sidebarDragState = value > 0 ? "expanded" : "collapsed";
-      const rest = corner - value;
-      for (const side of ["border-top-left-radius", "border-bottom-left-radius"]) {
-        if (value > 0 && rest > 0)
-          chat?.style.setProperty(
-            side,
-            `${rest}px ${corner - Math.sqrt(corner * corner - rest * rest)}px`,
-            "important",
-          );
-        else chat?.style.removeProperty(side);
+    // Like any sidebar dragged open, it snaps straight to its narrowest open width and follows
+    // the pointer from there; dragged back to the edge, it hides again.
+    const setWidth = (width: number | null) => {
+      if (width === null) {
+        delete wrapper.dataset.sidebarDragState;
+        gap.style.width = "0px";
+        return;
       }
+      wrapper.dataset.sidebarDragState = "expanded";
       container.style.left = "var(--app-rail-width, 0px)";
       for (const element of [container, gap]) {
-        element.style.width = `${value}px`;
+        element.style.width = `${width}px`;
         element.style.transitionDuration = "0ms";
       }
     };
-    setWidth(0);
     return {
       width: 0,
       edge: "right",
       bounds: { min: 0, max: options.maxWidth },
       cancelOnInterrupt: true,
       resize(nextWidth) {
-        restorePending = nextWidth >= 48;
+        restorePending = nextWidth > 0;
         const width = clampSidebarWidth(nextWidth, options);
-        setWidth(restorePending ? width : Math.max(0, nextWidth));
+        setWidth(restorePending ? width : null);
         return width;
       },
       finish(width, moved) {
@@ -596,13 +582,8 @@ function SidebarRestoreEdge({
       cleanup() {
         delete wrapper.dataset.sidebarDragState;
         container.style.removeProperty("left");
-        container.style.removeProperty("overflow");
-        container.style.removeProperty("overflow-clip-margin");
-        inner.style.removeProperty("min-width");
-        chat?.style.removeProperty("border-top-left-radius");
-        chat?.style.removeProperty("border-bottom-left-radius");
         for (const element of [container, gap]) element.style.removeProperty("width");
-        // A drag let go short of opening snaps shut; the slide-closed animation read as a glitch.
+        // Released at the edge, it stays shut without the slide-closed animation.
         requestAnimationFrame(() =>
           requestAnimationFrame(() => {
             for (const element of [container, gap])
