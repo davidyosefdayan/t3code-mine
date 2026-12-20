@@ -910,26 +910,19 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
             };
           },
   });
-  // Personal build: Needs you and Working are states a chat joins and leaves,
-  // pinned or not, so they lift chats out of upstream's Pinned and Open. Needs
-  // you outranks Working; a pinned group stays in place while it works.
+  // Personal build: Needs you and Working are states a chat joins and leaves, so they
+  // lift chats out of upstream's Open. Needs you lifts pinned chats too; a pinned chat
+  // that works stays in Pinned (as upstream keeps it) and shows Working there.
   const waitingOnYou: EnvironmentThreadShell[] = [];
-  const working: EnvironmentThreadShell[] = [];
-  const lift = (list: readonly EnvironmentThreadShell[], liftsWorking: boolean) =>
+  const lift = (list: readonly EnvironmentThreadShell[]) =>
     list.filter((thread) => {
-      const state = sidebarThreadState(thread, isWorking);
-      const into =
-        state === "waiting-on-you"
-          ? waitingOnYou
-          : state === "working" && liftsWorking && !thread.group
-            ? working
-            : null;
-      into?.push(thread);
-      return into === null;
+      if (sidebarThreadState(thread, isWorking) !== "waiting-on-you") return true;
+      waitingOnYou.push(thread);
+      return false;
     });
-  const pinned = lift(partition.pinnedThreads, true);
-  const active = lift(partition.activeThreads, false);
-  working.push(...lift(partition.workingThreads, false));
+  const pinned = lift(partition.pinnedThreads);
+  const active = lift(partition.activeThreads);
+  const working = lift(partition.workingThreads);
   // Personal build: Pinned and Open keep the order you set, with new arrivals
   // at the bottom, or follow the list's time sort.
   const sortHome = (
