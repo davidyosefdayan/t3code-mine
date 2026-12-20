@@ -447,7 +447,9 @@ function Sidebar({
             "[[data-panel-animations=true]_&]:transition-[left,right,width,visibility] [[data-panel-animations=true]_&]:[transition-duration:var(--panel-animation-duration)] [[data-panel-animations=true]_&]:ease-out",
             // Personal build: a collapsed sidebar parks flush against the app rail, where a
             // sub-pixel sliver of its edge showed as a line; hide it once the slide ends.
-            "group-data-[collapsible=offcanvas]:invisible [[data-sidebar-drag-state]_&]:visible!",
+            // A drag shows it only once it will open: before that, at a few pixels wide, its border
+            // drew as a line straight past the chat's rounded corners.
+            "group-data-[collapsible=offcanvas]:invisible [[data-sidebar-drag-state=expanded]_&]:visible!",
             side === "left"
               ? "left-(--app-rail-width,0px) group-data-[collapsible=offcanvas]:left-[calc(var(--app-rail-width,0px)-var(--sidebar-width))]"
               : "right-0 group-data-[collapsible=offcanvas]:right-[calc(var(--sidebar-width)*-1)]",

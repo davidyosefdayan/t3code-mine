@@ -3318,14 +3318,6 @@ html[data-theme-backdrop]
   ~ [data-slot="sidebar-inset"] {
   border-inline-start-color: transparent;
 }
-/* Before a drag passes the restore threshold the list lies over the chat's edge, so its
-   divider, drawn a pixel past it, would run straight past the chat's rounded corners. */
-html[data-theme-backdrop]
-  [data-sidebar-drag-state="collapsed"]
-  [data-variant="inset"]
-  [data-slot="sidebar-inner"]::before {
-  border-inline-end-color: transparent;
-}
 html[data-theme-backdrop] [data-variant="inset"] [data-slot="sidebar-inner"] {
   position: relative;
   /* Anchored to the list now, the resize line spans it inside the outline, like the side
