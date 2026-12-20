@@ -1848,6 +1848,26 @@
       }
     ]
   ],
+  "237d6784f11f577c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Updated Needs you ", ["count"], " time"],
+        "other": ["Updated Needs you ", ["count"], " times"]
+      }
+    ]
+  ],
+  "138c537dd173ec75": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to update Needs you ", ["count"], " time"],
+        "other": ["Tried to update Needs you ", ["count"], " times"]
+      }
+    ]
+  ],
   "44ffe89f0d8b4186": [
     [
       "count",
@@ -6251,6 +6271,7 @@
   "33097b99f6ffff3b": "El archivo no está disponible en este equipo.",
   "5e082ee6394012c0": "No se puede arrastrar el archivo",
   "e053282fe38fdc95": "Las versiones no coinciden. Prueba a sincronizar el cliente y el servidor a la misma versión de T3 Code.",
+  "488c1613dc2cac09": "A newer build of this server is available.",
   "5a9071da109c45cb": "Ese archivo de tema no es un JSON válido.",
   "891e0ec4c7b45484": "Tema de VS Code",
   "a7bcc4ed3e4e3383": "Ese tema de VS Code no tiene el color \"editor.background\", así que no hay nada a partir de lo que crear una paleta.",
@@ -6443,7 +6464,6 @@
   "1c7a3992dd8e38af": "Copiar archivos ignorados",
   "7d4bb884e519b298": "Los archivos se copian cuando termina la clonación. Las carpetas que git ignora por completo, como node_modules, se omiten.",
   "10da7d087cc8511f": "Cerrar",
-  "68c3fc91482c027e": "Cerrar (Esc)",
   "cfbdf75fdb0c8102": "Frontend personalizado",
   "3fe91fa543770231": "Configurar…",
   "a348c948219c6dbf": "Restaurar el frontend incluido",
@@ -6464,7 +6484,7 @@
   "a54a9f0d562e75b2": "Recursivo",
   "6da640c1bb806b85": "Solo el nivel superior",
   "c9b52596d9e065c0": "Omitir",
-  "3156e97be5954f86": "Worktree actual",
+  "78d8c7798e055782": "Existing worktree",
   "cd3933c4d1740135": "Worktree",
   "beb2286a4d9c291d": "Checkout local",
   "b1c1e5a7e24221a9": ["Worktree anterior (", ["branch"], ")"],
@@ -7891,6 +7911,9 @@
   "6268469827bc3657": "Plan listo",
   "1afc6188772d29dd": "No se pudo posponer el hilo",
   "feb74aaaa671c005": "Esa hora para posponer ya pasó. Elige otra.",
+  "82225a5dc769fd4b": "Orden personalizado",
+  "c1792bc2cfdda8d8": "Última actividad",
+  "c363f865fafdad87": "Fecha de creación",
   "9fc9c45ad6a9bd17": "Acción de hilo no disponible",
   "c09ae2eda0c0bdb5": "Esta conexión no puede cambiar uno o más de los hilos seleccionados.",
   "b80b9f86f2172c46": "Todos los proyectos",
@@ -7948,6 +7971,7 @@
   "5e26a7ec14a66804": ["¿Eliminar el hilo \"", ["title"], "\"?"],
   "58be89b53188dea6": "Esto borra de forma permanente el historial de conversación de este hilo.",
   "2713f967f437f01d": "No se pudo eliminar el hilo",
+  "33db9717f03232b4": "Sin leer",
   "2a75a0477e58f02c": ["Proyectos: ", ["projects"]],
   "055d31a92a3431ab": [["projects"], " · ", ["environments"]],
   "985e9f1dac7c604e": "Buscar proyectos",
@@ -7971,8 +7995,9 @@
     ]
   ],
   "a23adc330fb9a3a3": "Mostrar menos",
+  "6c0cbb43e05b3a05": "Te necesita",
   "1c8202dc72ed807c": "Fijados",
-  "3b9253caa570fffe": "Activos",
+  "c2b8eb501039c8aa": "Abiertos",
   "abfca5724188e907": "En curso",
   "738ac7479292dfc6": "Pospuestos",
   "663f4b255cfd45d7": "Resueltos",
@@ -7982,6 +8007,7 @@
   "6392f9e0f61ae70c": "Aún no hay proyectos",
   "19df05d390e2c3ae": "Mostrar todos los proyectos",
   "84fa7d3765db7e84": "Aún no hay hilos",
+  "88d060479abb0ee1": "No hay hilos sin leer",
   "5a1318ba39deca58": [
     {
       "i": 1,
@@ -8402,7 +8428,11 @@
           [
             "term",
             "select",
-            { "cr": "solicitud de cambios", "mr": "merge request", "other": "pull request" }
+            {
+              "cr": "solicitud de cambios",
+              "mr": "merge request",
+              "other": "pull request"
+            }
           ]
         ],
         "other": [
@@ -8411,7 +8441,11 @@
           [
             "term",
             "select",
-            { "cr": "solicitudes de cambios", "mr": "merge requests", "other": "pull requests" }
+            {
+              "cr": "solicitudes de cambios",
+              "mr": "merge requests",
+              "other": "pull requests"
+            }
           ]
         ]
       }
@@ -9564,6 +9598,7 @@
   "cf29d70fe35f9529": "Revertir también los repositorios",
   "95021203628e2378": "Revertir también los archivos",
   "c1c9ebabaa960f8c": "Revertir y conservar los cambios",
+  "febf6f6fee5b8743": "El agente está trabajando",
   "a1aa5adb2216d8b8": ["Aprobación de ", ["title"]],
   "a78c8455ab1af621": "No se pudo enviar la decisión de aprobación.",
   "3c3c80c2618f768d": [
@@ -9851,6 +9886,7 @@
   "66641d0669ac2b37": "Imagen no disponible. Puede que el archivo se haya movido o eliminado.",
   "99a118d99dd0626c": "Dibujar en la imagen",
   "2b36dc7c5be8ad4e": "Elemento siguiente",
+  "20d5b34570f657e6": "Media in this chat",
   "49e543f73bb88d18": "Vuelve a conectarte a este entorno y abre de nuevo el contenido.",
   "d6b607cda6d4b09c": "El entorno devolvió una URL de contenido no válida.",
   "4e0710d19dfc2e7e": "¿Enviar este informe al equipo de T3?",
@@ -10364,6 +10400,7 @@
       }
     ]
   ],
+  "02ed74cfb939ab6e": "Cola",
   "6b837ae5c11a4055": ["Mensaje en cola ", ["position"], " de ", ["total"], ", sin enviar"],
   "6c0182b471cc57c5": ["Iniciar un turno con este mensaje (", ["shortcut"], ")"],
   "26b4f468ec940d81": ["Omitir la compactación y enviar este mensaje (", ["shortcut"], ")"],
@@ -10391,6 +10428,8 @@
   ],
   "5d10a3131a8d5949": "Automatización",
   "5582011065039481": "Agente",
+  "a2abf7c762846f68": "Imagen",
+  "532be2b293453f94": "Arrastra para reordenar",
   "d506b798402041ab": "Enviar ahora",
   "0a390286be34ef82": "Guardando",
   "aa48b4d278b7fae5": "Editando en el cuadro de mensaje",
@@ -10537,6 +10576,9 @@
   "0e88ab9f5175886c": [["item"], " se soltó en ", ["target"], "."],
   "01c4c228140e4c4d": ["Mover ", ["name"]],
   "3ed9c97f8d57c3ee": "Detalles del hilo",
+  "7963d3dbf50b87b3": "No se pudo cambiar la compactación de este chat",
+  "353f06a88a38cba6": "Compactar ahora",
+  "0325345a208bc875": "Activa",
   "43c5fbd02c6f330a": "Mostrar menos",
   "28d123ab4d64cf98": [
     "Mostrar ",
@@ -11277,6 +11319,7 @@
   "44ac2acedecb3119": "Mostrar el script completo",
   "24eea689f67a94a3": "Flujo de trabajo iniciado",
   "9ec40be10697b223": "Configurando el worktree…",
+  "a069b8e067b76254": "Esperándote",
   "46f608cd8fa95054": "Worktree listo, falló el script de configuración",
   "969bb2ebedd0a18d": "Worktree listo",
   "82be4cf064746ea6": "Falló la configuración del worktree",
@@ -11292,6 +11335,8 @@
   "ca5397d714dca11e": [["name"], ", imagen ampliable"],
   "a94e7cc3467cdfec": "Haz clic para acercar o volver a ajustar. Pellizca o usa Ctrl+desplazamiento para hacer zoom; desplázate o arrastra para moverte. Usa Enter para alternar el zoom, más o menos para hacer zoom y 0 para ajustar.",
   "9cdd66bcf2496b9b": ["Zoom al ", ["percent"], " %"],
+  "0e4144a1fb4f4bd1": "Trabajando durante",
+  "f8fd74b6c67cc57c": "Trabajó",
   "79f4f5308329d5ec": "Puede que la solicitud anterior ya haya empezado. Abre su hilo para comprobarlo antes de volver a enviar.",
   "4cc80e7eebc431d7": ["No se pudo iniciar ", ["model"]],
   "0c2408352fbf45df": "No se pudo enviar el mensaje.",
@@ -12032,6 +12077,8 @@
   "ad797bc56094cf47": "Restaurar vista 3D",
   "1b47646e9cbdde4c": "Pequeño",
   "bfe26ebd9eb97d4f": "Predeterminado",
+  "0e48b67a343a298c": ["Predeterminado (", ["tokens"], ")"],
+  "47e52d4a6198f00f": "Compacta en",
   "29d01a21b68f3db0": "Grande",
   "fe5152e353840f46": "Muy grande",
   "316ac452c3c225a4": "Vertical",
@@ -12244,6 +12291,12 @@
   "b4a42c255cfd77b7": "Texto de la alerta",
   "e17631514b1249e7": "Enviar",
   "abf353ad9fc0ef97": "Desconocido",
+  "bebce1b489dc90e1": ["Quedan ", ["duration"]],
+  "870a91739a011822": "Caché",
+  "1833499aeb9d6386": "Mientras el agente trabaja, cada paso evita que la caché caduque.",
+  "57e5c9ddc226b151": "Las respuestas son más baratas y rápidas mientras dura la caché.",
+  "32f388f173dc1c64": "Compactar cuando vuelvas",
+  "c996738d3783c0ef": "Compactar antes de que caduque la caché",
   "0765135698602fa1": "Latitud",
   "36a71e4aa21e0b7a": "Longitud",
   "90487122b9954f87": "Ubicación predefinida",
@@ -12854,6 +12907,14 @@
   "309a68dc21af399d": "Cualquiera",
   "4dc86e84bb5ece63": "No se pudieron leer las personas",
   "4103b6b8e0ff3f46": "Hay más personas de las que se muestran aquí.",
+  "5546f58116ab5ca5": [
+    "opened",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "85da5e5141fa2893": "No se pudo desvincular la issue",
   "8b025c5face1b204": "No se pudo vincular la issue",
   "6d96e652810e6b8d": "El servidor lo rechazó.",
@@ -12882,16 +12943,6 @@
   "29d8b88c443dab1f": "Actualizadas recientemente",
   "b09ad1ea73a1d76c": "Más recientes",
   "ee07a37a7d4fa36f": "No se pudo cargar la página siguiente.",
-  "2efc3a752cd1f1d3": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " proyecto"],
-        "other": [["count"], " proyectos"]
-      }
-    ]
-  ],
   "66f919cd9fe92841": "Ahora mismo no se puede leer este gestor de issues.",
   "487e4bdd845ad99f": "Ruta de navegación de issues",
   "d1e2a4e443e39c86": "Selecciona primero una issue",
@@ -12914,6 +12965,20 @@
   "50d0eefcbc70f840": "No hay issues con estos filtros.",
   "c9cae7bac5f42342": "Cargar más",
   "54f59582f641cbaf": "Issues",
+  "77c0f975e83753fb": "Issues",
+  "c8390096c9aa10c1": ["Asignado a ", ["assignee"]],
+  "68a79c41255647c1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " project hidden"],
+        "other": [["count"], " projects hidden"]
+      }
+    ]
+  ],
+  "39373c9161cf39dd": "No issue open",
+  "3fd8f2d443ee093e": "Pick one from the list to open it here.",
   "5e187b57c02408b8": "Issues asignadas a mí",
   "d10b9053652c352a": "App",
   "e97ae06dbdd1bb66": "Acceso",
@@ -13629,7 +13694,17 @@
   "ec4bf0bce12d6b9c": "Vinculando...",
   "3e42814d5a07cf27": "Vincular",
   "2fa87a620c5db1e0": "Vincular pull request",
-  "d623762e04508b76": [{ "i": 1, "v": "v" }, " quiere fusionar en ", { "i": 2, "v": "v" }],
+  "d623762e04508b76": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " quiere fusionar en ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
   "0c29d9cc83d6b7a4": "No se pudo guardar el acceso de los mantenedores",
   "0132728080519974": [
     "No se pudo copiar el enlace de la ",
@@ -15282,11 +15357,20 @@
   "096c369a6b22480b": "Ordenar",
   "78ed532fd774df56": "Cargar más pull requests",
   "406cdde8249ecb16": "Acota tu búsqueda para encontrar más pull requests.",
+  "5f955953762ae522": "Buscar, o label:bug",
+  "c9ac2abfc60d6e94": "No pull request open",
   "8101d1c902969bf7": "No se pudieron cargar las pull requests",
   "90084d8fffa782d8": "Vinculada por ti",
   "d7ed527e069220cf": "Creada desde este hilo",
   "8f6d43742110dd63": "Vinculada por el agente",
-  "a3d03da7c8b9912e": ["vinculada", " ", { "i": 1, "v": "v" }],
+  "a3d03da7c8b9912e": [
+    "vinculada",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "3b86a20ad2f01d95": "Encontrada en la pila",
   "edd5611a96a67013": "Descartada",
   "3d6039f3e56f6448": "Esperando el estado del host",
@@ -15319,10 +15403,24 @@
   "5f029a6440de2840": "Elementos vinculados no disponibles",
   "f4c3f09d10b451b3": "El entorno del hilo no está disponible.",
   "d2645d42c8609ac7": [
-    ["count", "plural", { "one": [["count"], " vinculada"], "other": [["count"], " vinculadas"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " vinculada"],
+        "other": [["count"], " vinculadas"]
+      }
+    ]
   ],
   "5b244ccb8a5d771e": [
-    ["count", "plural", { "one": [["count"], " abierta"], "other": [["count"], " abiertas"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " abierta"],
+        "other": [["count"], " abiertas"]
+      }
+    ]
   ],
   "106c1bf3308a8c33": "Siguiendo: el agente se activa cuando terminan las comprobaciones, alguien comenta o la rama tiene conflictos",
   "15a560968264b0ed": "Abrir",
@@ -15402,6 +15500,11 @@
     ["providerName"],
     "."
   ],
+  "ee17827f28e424a7": "Sin borradores",
+  "5c1d2b6a4c2adc66": "Comprobaciones correctas",
+  "157fff4c984665e4": "Comprobaciones fallidas",
+  "6367cc71cbf0bd44": "Cualquier estado",
+  "1f98096d0fadb260": ["de ", ["author"]],
   "c25af012d8b60677": "Abierta",
   "5fff69737b24d87d": "Borrador",
   "bcdbd67c1aa33eca": "Cerrada",
@@ -15854,8 +15957,6 @@
   "409e93ab18470e6c": "Ajusta el contraste de los colores y los bordes en toda la interfaz.",
   "08e2a3703f431839": "Restablecer el contraste al valor predeterminado",
   "8f3d078ad0b3d58a": "Contraste",
-  "1ec7e7bb272d81c4": "Los valores más altos hacen más sólidos los menús, los cuadros de diálogo y el cuadro de mensaje.",
-  "2fa3191da06ef7ad": "Restablecer la opacidad del cristal al valor predeterminado",
   "0652b727552bc684": "Opacidad del cristal",
   "1813954669ddaa0c": "Define cuánto pueden crecer los mensajes y el cuadro de mensaje en pantallas grandes.",
   "7f4b166614d1fe7c": "Restablecer el ancho del chat al valor predeterminado",
@@ -16015,7 +16116,16 @@
   "e05df18a60c4310e": "Política compartida",
   "1a242d5421628927": "Controla si el trabajo en segundo plano puede ejecutarse cuando vence un intervalo suscrito.",
   "77fdf9a4e5c0285d": "Actualiza en segundo plano el estado de las ramas remotas.",
-  "f611fca39aa67e8f": [["count", "plural", { "one": "segundo", "other": "segundos" }]],
+  "f611fca39aa67e8f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "segundo",
+        "other": "segundos"
+      }
+    ]
+  ],
   "ec045fc4902f8611": "Intervalo de estado de los proveedores",
   "bae66b38e31db722": "Actualiza la disponibilidad, las versiones y el estado de autenticación de los proveedores. Las actualizaciones del catálogo de modelos siguen a las comprobaciones de actualización de proveedores.",
   "4105164e21ea3baf": "Monitor de energía del host",
@@ -16354,7 +16464,6 @@
     " para usar el dictado con OpenRouter."
   ],
   "d7acad5dde4c1d1b": "Buscando una clave de API…",
-  "8257030da7a4ad4e": "Modelo",
   "e3202f9db28aaf1c": [
     "Pide a un administrador de ",
     {
@@ -17558,15 +17667,12 @@
   "a5660eb857f3a3e2": "Cuando lo pides, los agentes te muestran un breve informe sobre T3 Code y lo envían al equipo de T3 si lo apruebas.",
   "f3bab99c3035d8e4": "Los agentes también informan por su cuenta de los problemas que encuentran en T3 Code, como una herramienta de T3 que falla.",
   "9d32746c0e493ffb": "Beta",
-  "305873990baf4738": "Agrupa los hilos de la barra lateral en carpetas de proyecto. Los hilos fijados quedan arriba, y Pospuestos y Resueltos quedan debajo de las carpetas.",
   "36cb362e5532a52c": "Desactivar la barra lateral simple",
   "2538540e3b2f58ed": "Activar la barra lateral simple",
   "ccc1e5c173b087a2": "Barra lateral simple (agrupar por proyecto)",
   "163de303cac06994": "En la barra lateral, elige «Añadir a un grupo…» o «Mover a un grupo…» (en «Organizar» si aparece). Las bifurcaciones y los hilos iniciados por el agente se añaden automáticamente. Los subagentes quedan aparte.",
   "2f50aa20dc2b1bf0": "Grupos de hilos",
   "5e44213d3518a6cd": "beta grupo hilos relacionados barra lateral máquinas añadir a un grupo mover a un grupo organizar por tema proyectos bifurcaciones subagentes",
-  "d15c3375b72fa1de": "Muestra los hilos de las carpetas en dos líneas: el título y, debajo, los elementos que colocas en la tarjeta de hilo de la barra lateral en Apariencia.",
-  "6601877529f4e924": "Filas de carpeta en dos líneas",
   "ce10c93218c1a0df": "Tiñe un grupo de hilos y sus hilos con el color del icono del grupo.",
   "76d55f86413808ad": "Fondo con el color del grupo",
   "0fe6e693462795bc": "beta grupo hilos tinte color fondo resaltar barra lateral tint colour background",
@@ -18373,8 +18479,8 @@
   "e466d65f3252de93": ["No se pudo actualizar ", ["provider"]],
   "f3d22b20bb1626fd": "No se pudo iniciar el comando de actualización del proveedor.",
   "bf8dc75bfb03ff52": "No se pudo actualizar la instancia del proveedor",
-  "16cd2351d95d9dbc": "Este ajuste ya no existe en la versión de T3 Code que ejecuta este entorno.",
   "1e152e52e1854268": "Este entorno no admite este ajuste. Actualiza T3 Code en él.",
+  "16cd2351d95d9dbc": "Este ajuste ya no existe en la versión de T3 Code que ejecuta este entorno.",
   "169deb753849aaea": ["¿Quitar la instancia del proveedor ", ["provider"], "?"],
   "c7cbf68c5346e288": "No se pudo eliminar la instancia del proveedor",
   "e2b388715f77b641": "Proveedor eliminado, pero quedan archivos gestionados",
@@ -19141,7 +19247,6 @@
   "6a994710fa6038b8": "Notificaciones en la app",
   "34e6a30e96e3a25c": "Agrupación de proyectos",
   "c1ad7ceaf68ebad5": "Orden de proyectos",
-  "557a6e22489fb58d": "Sección En curso",
   "2cbe9321e5d8acd4": "Resolver automáticamente los hilos inactivos",
   "388f38e8ab00ab3f": "Mantener los hilos con PR",
   "b30df6c651944a20": "Resolver automáticamente los hilos fusionados",
@@ -19186,7 +19291,6 @@
   "d3fcfd3978110b84": "Restablecer la agrupación de proyectos al valor predeterminado",
   "dc07aa37cbf0c321": "Agrupación de proyectos",
   "2d56fec612cd7754": "Restablecer el orden de proyectos al valor predeterminado",
-  "a5169b903d6a9126": "Restablecer la sección En curso al valor predeterminado",
   "3ab816eed991790d": "Confirmaciones",
   "4eb6ec087020ac5a": "Restablecer la confirmación al desfijar al valor predeterminado",
   "9bbc5272ef9e9c14": "Confirmar al desfijar hilos",
@@ -19320,7 +19424,6 @@
   "cbf6a6bbc17e75e1": "Muestra un aviso cuando otro hilo termina, falla o necesita una respuesta o aprobación mientras la app está en primer plano.",
   "83ca942c7163904f": "Combina los repositorios coincidentes de distintos entornos.",
   "609da998ca13521e": "Orden de los proyectos en el selector de la barra lateral y en la paleta de comandos.",
-  "b4c541137a76b351": "Agrupa los hilos activos y en seguimiento en la sección En curso. Vuelven arriba de la bandeja de entrada cuando te necesitan. La barra lateral simple (en Experimentos) no tiene sección En curso.",
   "e815f49e5abedcfd": "Pregunta antes de desfijar un hilo de la sección de fijados.",
   "41210f99adeeba78": "Pide un segundo clic en la acción de archivar antes de archivar un hilo.",
   "84f3d2cefc8d2a74": "Pregunta antes de eliminar un hilo y su historial de chat.",
@@ -19514,6 +19617,7 @@
   "a8c2b705bbb43a80": "No se encontraron coincidencias.",
   "9918143fb25b59c9": "Secciones de ajustes",
   "37f93cf8a394f529": "Buscar",
+  "8d836c68725965f0": "Sin coincidencias",
   "776b57ff6b80a04d": "Buscar ajustes",
   "9576ed9e37ba8a78": "Borrar búsqueda de ajustes",
   "df39fd80b3b9e7e7": "Resultados de búsqueda de ajustes",
@@ -19555,6 +19659,7 @@
   "cb332e8a6e430232": ["Mover ", ["item"]],
   "195f45e34fcbb18e": "Solo icono",
   "410063bc7b926619": "Icono y nombre",
+  "4f05d5b0e82d8154": "Icono, nombre y texto",
   "7d87cf28496f22d7": "Una línea",
   "c47dc3908b63dd1e": "Ajustar a dos líneas",
   "e829707b333ba513": ["Mostrar ", ["item"], " como"],
@@ -20568,7 +20673,7 @@
   "4ab1ca1cbcc0fcf8": "Añadir paleta oscura",
   "f2ba1c687d850d82": "Nombre del tema",
   "7634aedf589a2967": "Colores",
-  "9c835b82b11f1cf2": "Dos colores, el resto derivado",
+  "fc38fd7ae836ff02": "Three colors, the rest follow",
   "c3dd9706be366db1": "No hay coincidencias.",
   "d903af728ec7958b": "CSS personalizado",
   "23f99241c3cb2efc": "Se guarda con este tema y se incluye al exportarlo. Solo web y escritorio. Se ignoran las reglas que cargan archivos remotos.",
@@ -20683,7 +20788,6 @@
   "51a0a7b4979ebaaf": "Seguir la apariencia del sistema",
   "0c77a4b58ee4661c": "Usar modo claro",
   "ed5c578b721bb839": "Usar modo oscuro",
-  "c723e7e9b895c396": ["Copia de ", ["label"]],
   "0ba43ff0bdd2944b": [
     [
       "count",
@@ -21025,6 +21129,7 @@
   "dc4980666a27677e": "Todos los idiomas",
   "111dbc8f88feacff": "Ningún idioma coincide.",
   "003aa9115365f752": "Ordenar por",
+  "390a1bd57e05aa37": "Orden",
   "736406a96ddadcd8": "Solo descargados",
   "0b5ab0399461fdbd": "Usar existente",
   "790951b4fc82052f": "Probar modelo",
@@ -21217,7 +21322,6 @@
   "8892e553d5365d77": "Temas",
   "3dd10a16cd11acfb": "apariencia colores paleta personalizada importar",
   "72710f5a2462e0da": "colores bordes interfaz",
-  "b6ed2aab885b4c44": "transparente transparencia sólido menús diálogos cuadro mensaje compositor",
   "621bd3cfb98d4ac9": "rojo verde azul naranja adiciones eliminaciones cambios recuentos paleta daltonismo",
   "a85e5014889a9732": "ancho ancho completo columna diseño mensajes cuadro mensaje compositor monitor",
   "43641551d79f7e37": "ancho ancho completo en línea página renderizar gráfico panel artefacto centrado",
@@ -21239,9 +21343,6 @@
   "f1057208d1899124": "posponer valores predefinidos horas más tarde esta noche mañana la próxima semana recordar",
   "79cc709a153be9b7": "uso cuota límite de uso restablecer reactivar recuperar continuar",
   "97159b8f9c3349a4": "uso cuota límite de uso restablecer recuperar continuar",
-  "cac7d70a0cd22347": "ocultar agrupar en ejecución seguimiento hilos bandeja de entrada barra lateral estante en curso",
-  "743dda5e37bdd614": "beta carpetas proyecto árbol barra lateral clásica",
-  "43eeee8c6cc810b8": "beta barra lateral simple boring sidebar filas de carpetas multilínea rama pull request detalles",
   "87826b0c9c56666e": "ocultar llamadas a herramientas comandos ediciones búsquedas registro de trabajo actividad chat silencioso zen solo respuestas finales",
   "c5fe746ec731243f": "accesibilidad a11y lector de pantalla nvda jaws voiceover orca narrador voz anunciar leer en voz alta mensajes actividad pasos",
   "6a6e92b79568d715": "accesibilidad a11y lector de pantalla nvda jaws voiceover orca narrador título de ventana título de pestaña alt tab barra de tareas estado del hilo orden en curso aprobación",
@@ -21471,8 +21572,27 @@
   "a294d1740aa48375": "Pulsa el atajo…",
   "9648647691fbd9e4": "Cambiar atajo",
   "5d79960ab601b701": "Elegir atajo",
+  "0541aa7bd4b27cff": "1 te necesita",
+  "536f22b18be19223": [["count"], " te necesitan"],
+  "13540218591f694b": [["count"], " sin leer"],
+  "2ae0f70c176b6376": ["Hilos, ", ["detail"]],
+  "601d871d7c77c842": ["«", ["action"], "» no está disponible en esta pantalla"],
+  "01a8b84a3c6e6696": [
+    "Fija comandos aquí: en la paleta de comandos, resalta uno y pulsa ",
+    ["shortcut"],
+    " o haz clic en su chincheta"
+  ],
+  "5e06fb141275312f": "Fija comandos aquí: en la paleta de comandos, haz clic en la chincheta de un comando",
+  "14860e8cd952d1ca": "Mover a la izquierda",
+  "fd3cae74f96bbb15": "Mover a la derecha",
+  "a4e575d8f8d4ac5a": "Desfijar de la barra superior",
+  "eee1d136bbc5c4ba": "Más acciones fijadas",
   "2fbd421139ce3c29": "Atrás",
   "c4828c33d09ed09c": "Adelante",
+  "cf09df2942f37b47": "Buscar hilos, proyectos y comandos",
+  "6d45e4147fa299c7": "Fijar acciones",
+  "2e25ceba1f373a10": "Más acciones fijadas",
+  "6c95660216a937dc": "Buscar hilos, proyectos y comandos",
   "18600b36873c0a35": "Inicio de T3 Code",
   "aba2fe3ecdb4e1ed": [
     [
@@ -21576,6 +21696,9 @@
   ],
   "5b43574dce682f85": "Se produjo un error",
   "f923e3ed6cf7fd31": "Posponer hilo",
+  "99e9168b9c4405ca": "Draft",
+  "70130c3d39a795b0": "Marcar como leído",
+  "6697777f0efc4822": "Marcar como no leído",
   "9440a93941cd8f94": "Preparando",
   "9d97a7f9e1151ede": "Objetivo",
   "a64bf8a49e0b84ca": "Trabajando",
@@ -21611,6 +21734,7 @@
     ]
   ],
   "2e39e8c8279662d7": "Reactivar hilo ahora",
+  "afdf70095e53091c": "Dismiss from Needs you",
   "a8f30f631e2b010e": "Esperando para sincronizar con su entorno",
   "374dac09151d4578": "Pendiente",
   "aca5896600bf173e": "Ahora mismo tienes otra rama en el checkout.",
@@ -21632,6 +21756,7 @@
   "4851fe12e61ec84b": "Descartar notificación de reactivación",
   "4fca00950ff1db87": "Regenerando título",
   "467c8192b9726ba6": "Quitar hilo de resueltos",
+  "a114bb55585425b5": "Dismiss from Needs you",
   "9e8470dfcf1004d6": "Resolver hilo",
   "a50ebf873ed7e8af": [
     [
@@ -22101,7 +22226,6 @@
   "9c015d3d034316cb": "Usa las flechas para ajustar el valor enfocado. Mantén Shift para pasos más grandes. Usa Inicio y Fin para el mínimo y el máximo. Pulsa Tab para pasar entre saturación y brillo.",
   "d1e37949be64f38d": "Cerrar",
   "38f796092bf8ccab": "Cerrar",
-  "01b207e2441ffb52": "Mostrar barra lateral",
   "5cf7212ba26f2046": "Cambiar el tamaño de la barra lateral",
   "8f4c3f16439debac": "Alternar barra lateral",
   "5e7d5c2a89f66d14": "Arrastra para cambiar el tamaño de la barra lateral",
@@ -22237,14 +22361,6 @@
   "982fab1ffc4881b4": [["label"], " (", ["shortcut"], ")"],
   "8b0f4fd2fc72dc41": ["Del ", ["start"], " al ", ["end"]],
   "40093c0b46900f0d": "Ruta de navegación de uso",
-  "5adbe01453656c71": "Periodo de uso",
-  "8751a5e7387b6e20": "Métrica de uso",
-  "5261e23d30fab800": "Actualizar límites",
-  "956bbf714c7aa12a": "Actualizar uso",
-  "d2da9b34a4ad54f6": "Conecta un entorno para ver los límites.",
-  "7c77c69eb7aa0d05": "Conecta un entorno para ver el uso.",
-  "748868c96e771b99": "Selecciona un entorno para ver los límites.",
-  "9f69134e21a5865e": "Selecciona un entorno para ver el uso.",
   "451292eabe8e5d5a": [["environment"], ": ", ["error"]],
   "fb8d1b27c581abb5": [
     [
@@ -22256,8 +22372,6 @@
       }
     ]
   ],
-  "d818fe0e2e529c56": "Estimación de API",
-  "5966626a3cd05f14": "Detalles del uso sin precio",
   "a9f93d88f46da966": [
     ["share"],
     " del coste · ",
@@ -22273,19 +22387,8 @@
     ]
   ],
   "537e46319d96bb6d": [["share"], " de los tokens · ", ["cost"]],
-  "68fe54fc4a6d82fb": "Tokens procesados por hora",
-  "f1c45cccbcfd7a51": "Coste por hora",
-  "0c581a229e4b9f18": "Tokens procesados por día",
-  "49d64133cd934a93": "Coste por día",
-  "1970dd579f8318a4": "Tokens procesados",
-  "30337227be32fc13": "Entrada en caché",
-  "75c9bfc379dc7215": "Entrada sin caché",
-  "4d2f2a8680252882": "Salida",
-  "3871b65032981a52": "Ahorro por caché",
-  "d31a081b889a9bd7": "Desglose de uso",
   "867635f7b1a0258b": "Hora",
   "1a0bf0162853daed": "Día",
-  "0aa37dcd9bafb7d8": "Desglose de uso por tiempo",
   "59e2cb8caa77614c": [
     "Contado una sola vez entre los entornos que comparten un directorio de transcripciones: ",
     ["sources"]
@@ -22301,21 +22404,8 @@
     ]
   ],
   "6595ad358d877e28": "Filtrar entornos",
-  "05df841368f3c7ec": "Algunos entornos no pudieron informar del uso",
   "d66fb5526257009b": "Escaneando…",
   "9e0cde6ba449c59f": "Listo",
-  "cd31d4062208981f": "Todos los proveedores",
-  "8a34e6f68c332c58": "No hay proveedores",
-  "ad11c55af6f82c01": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " proveedor"],
-        "other": [["count"], " proveedores"]
-      }
-    ]
-  ],
   "19ace67a44293eba": "Uso",
   "735721dc1728e03f": [
     "La estimación de API excluye ",
@@ -22325,20 +22415,10 @@
     },
     " registros sin precio."
   ],
-  "6753deea17e91bf5": "Uso compartido de ChatGPT",
-  "b3481abb98960bd9": "Totales",
-  "8a86175b5560c0b4": "Desglose",
-  "f144193ca84271f5": "Coste",
-  "fc41173bcd7495a4": "Proporción",
-  "b4ae29a86f8a6ade": "Tokens",
-  "49c4cd88ca4d260a": "No hay actividad en esta ventana.",
-  "0a492183a4c7bb3d": "Sin precio",
   "7853bd9e23f25bb6": "Total",
+  "f4d7137362fb7984": "Using it faster than the week",
+  "aa04b8067be3f36f": "Espacio de sobra",
   "873ae13250e5bc5c": "Todos los entornos",
-  "e051bdc6c63a0b4b": "No hay entornos conectados.",
-  "b11af3f3da3d494e": "Los totales son parciales mientras se escanean los entornos seleccionados.",
-  "8062808b87ce6032": "Precios de modelos",
-  "cf5409d12fc3f53b": "Todos los proveedores",
   "624edfb10567d447": "No se cargaron los precios",
   "2614b8d802282577": "Acceso de solo lectura",
   "2ffd304d8c1d42b1": "Introduce un ID de modelo.",
@@ -23561,6 +23641,11 @@
   "7fb7ec3e37bcad13": "No se pudo guardar. Inténtalo de nuevo.",
   "a1cf50ddc345b7f3": "Buscar hilos archivados",
   "7396d44bd1e6a2d7": "Borrar búsqueda",
+  "2621a0e3ec3f9b73": ["Quitar filtro: ", ["filter"]],
+  "6ff0752ae5abd3ee": "Borrar",
+  "ae0734a6d57c9728": "Filtros (activos)",
+  "7bfe6d72241ff293": "Filtros",
+  "6546888f0ecb18c5": ["Orden: ", ["sort"]],
   "17465962a6b31078": "No hay hilos archivados que coincidan",
   "bf48d23c0e9359d6": "Prueba otro título, proyecto o entorno.",
   "50423d47fe8e463f": "Esta copia no puede instalar actualizaciones. Ejecuta la AppImage directamente o instala el paquete .deb en Ubuntu o Debian.",
@@ -23727,18 +23812,31 @@
   "a0a40e4f3b7652dd": ["Entradas del ", ["label"]],
   "6bfbb7478e35f0f6": "diccionario",
   "08af79b31299d04c": [
-    { "i": 1, "v": "v" },
-    { "t": "span", "i": 2, "c": [" a través de ", { "i": 3, "v": "v" }] }
+    {
+      "i": 1,
+      "v": "v"
+    },
+    {
+      "t": "span",
+      "i": 2,
+      "c": [
+        " a través de ",
+        {
+          "i": 3,
+          "v": "v"
+        }
+      ]
+    }
   ],
   "1d39176684bf17b3": "No se pudieron insertar las instrucciones de la habilidad. Elige un archivo de habilidad local completo y legible.",
   "c626556267b04869": "No se envió el dictado. Guarda de forma segura o elimina las claves del borrador original y vuelve a enviarlo.",
   "215ec8bfe5df602c": "Aún se están insertando las instrucciones de la habilidad en este mensaje.",
   "3f03e263cdc77407": "Vuelve a enviar cuando aparezcan en el borrador.",
-  "1774ab1bf4f8947d": "Ancho de panel compartido",
-  "0a29678f5952bd2d": "derecho lateral panel diff cambios navegador redimensionar tamaño cada todos hilos",
   "b782e83d7a9d58a7": "Usa un mismo ancho para el panel derecho en todos los hilos. Si está desactivado, cada hilo conserva su propio ancho.",
   "73002d07c97d5cdf": "Restablecer el ancho de panel compartido al valor predeterminado",
   "7617d40445b3d64c": "Usar el mismo ancho del panel derecho en todos los hilos",
+  "1774ab1bf4f8947d": "Ancho de panel compartido",
+  "0a29678f5952bd2d": "derecho lateral panel diff cambios navegador redimensionar tamaño cada todos hilos",
   "ecc1823f3b7b99dc": ["Cuenta de ", ["label"], " para ", ["owner"], " en ", ["host"]],
   "371d90deafc56de4": ["Cuenta de ", ["label"], " para ", ["repository"], " en ", ["host"]],
   "54603e12d94d2b7d": ["Cuenta de ", ["label"], " · ", ["environment"]],
@@ -23752,11 +23850,21 @@
     " en la configuración de Control de versiones."
   ],
   "a21254b9f28477f8": ["Cuenta de ", ["label"], " para ", ["repository"]],
-  "ee6b90e6f14ca6b5": ["Predeterminada (", { "t": "RedactedLogin", "i": 1 }, ")"],
+  "ee6b90e6f14ca6b5": [
+    "Predeterminada (",
+    {
+      "t": "RedactedLogin",
+      "i": 1
+    },
+    ")"
+  ],
   "affaa9baf4210546": "Predeterminada",
   "9074ac3bf0bf490a": [
     "Este inicio de sesión ya no está activo, así que ",
-    { "i": 1, "v": "v" },
+    {
+      "i": 1,
+      "v": "v"
+    },
     " usa la cuenta predeterminada."
   ],
   "4e1b110c75783939": "Quitar anulación",

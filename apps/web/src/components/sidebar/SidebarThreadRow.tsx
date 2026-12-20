@@ -869,7 +869,8 @@ export function resolveSidebarThreadStatus(
 }
 
 export function ThreadTopStatusLabel(props: {
-  topStatus: NonNullable<ReturnType<typeof resolveSidebarThreadStatus>["topStatus"]>;
+  // Personal build: also a Needs you reason or Draft, each with its own icon.
+  topStatus: { label: string; icon: keyof typeof TOP_STATUS_ICONS; className: string };
   status: ThreadListStatus;
   thread: Pick<SidebarThreadSummary, "environmentId" | "latestRun" | "runtime">;
 }) {

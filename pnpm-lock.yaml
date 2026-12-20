@@ -1466,6 +1466,9 @@ importers:
       class-variance-authority:
         specifier: ^0.7.1
         version: 0.7.1
+      culori:
+        specifier: 'catalog:'
+        version: 4.0.2
       diff:
         specifier: 9.0.0
         version: 9.0.0
@@ -1566,6 +1569,9 @@ importers:
       '@types/compression':
         specifier: ^1.8.1
         version: 1.8.1
+      '@types/culori':
+        specifier: 'catalog:'
+        version: 4.0.1
       '@types/hast':
         specifier: ^3.0.4
         version: 3.0.5

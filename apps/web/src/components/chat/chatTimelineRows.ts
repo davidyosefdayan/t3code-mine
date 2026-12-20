@@ -5,8 +5,8 @@
 import { workEntryMessageToUserText } from "./messageToUser";
 import { MessageId, RunId } from "@t3tools/contracts";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
-import { msg } from "gt-react";
-import { m, type MessageResolver } from "../../i18n/messages";
+import { msg, mSource } from "gt-react";
+import { type MessageResolver } from "../../i18n/messages";
 
 import { type TimelineEntry, type WorkLogEntry } from "../../session-logic";
 import {
@@ -24,7 +24,7 @@ import type { ChatMessage } from "../../types";
 
 type Row = MessagesTimelineRow;
 
-type ChatTimelineRowsInput = MessagesTimelineRowsInput;
+export type ChatTimelineRowsInput = MessagesTimelineRowsInput;
 
 export const CHAT_TYPING_ROW_ID = "chat-typing-row";
 
@@ -145,12 +145,16 @@ function asBubble(row: Extract<Row, { kind: "message" }>, chat: "answer" | "to-u
 }
 
 /** Rows a "Worked for" fold shows when opened, so they sit on its rail. */
-function openedFoldRowIds(rows: ReadonlyArray<Row>, input: ChatTimelineRowsInput) {
+function openedFoldRowIds(
+  rows: ReadonlyArray<Row>,
+  input: ChatTimelineRowsInput,
+  resolve: MessageResolver,
+) {
   const openRunIds = new Set(
     rows.flatMap((row) => (row.kind === "turn-fold" && row.expanded ? [row.runId] : [])),
   );
   if (openRunIds.size === 0) return null;
-  const foldByEntryId = timelineTurnFoldRunIdsByEntryId(input);
+  const foldByEntryId = timelineTurnFoldRunIdsByEntryId(input, resolve);
   const ids = new Set<string>();
   for (const row of rows) {
     const entryId = row.id
@@ -169,13 +173,13 @@ function openedFoldRowIds(rows: ReadonlyArray<Row>, input: ChatTimelineRowsInput
  */
 export function deriveChatTimelineRows(
   rawInput: ChatTimelineRowsInput,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): Row[] {
   const input = { ...rawInput, timelineEntries: withMessagesToUser(rawInput.timelineEntries) };
   const upstreamRows = deriveMessagesTimelineRows(input, resolve);
   const zen = input.toolCallVisibility === "zen";
   const { terminalIds, isAnswer } = chatAnswers(input, input.timelineEntries);
-  const onRail = openedFoldRowIds(upstreamRows, input);
+  const onRail = openedFoldRowIds(upstreamRows, input, resolve);
   const liveStart = input.isWorking ? upstreamRows.findIndex((row) => row.kind === "working") : -1;
   // Each turn's live steps start open; the set records a fold you closed.
   const workRowId = `chat-work:${deriveUnsettledRunId(input.latestRun ?? null, input.runningRunId ?? null) ?? "runless"}`;

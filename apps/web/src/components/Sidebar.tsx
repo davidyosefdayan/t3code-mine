@@ -971,6 +971,7 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
     visibleThreads: partition.visibleThreads,
     searchableThreads: partition.searchableThreads,
     snoozeNow: preciseNow,
+    inboxReturnAt: inboxReturns.returnedAt,
   };
 }
 
@@ -3879,7 +3880,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             }}
           >
             <SidebarThreadHeader
-              hasProjects={projects.length > 0 || excludedIds.length > 0}
               filterMenu={
                 <ThreadFiltersMenu
                   unreadOnly={unreadOnly}
@@ -3897,6 +3897,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                       ? { primaryEnvironmentId, machineByEnvironmentId: environmentMachineById }
                       : null
                   }
+                  environments={environments}
+                  excludedEnvironmentIds={excludedEnvironmentIds}
+                  onChangeEnvironmentFilter={changeEnvironmentFilter}
                 />
               }
               sortControl={
@@ -3905,7 +3908,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   defaultValue="custom"
                   options={THREAD_SORT_OPTIONS.map((option) => ({
                     ...option,
-                    label: m(option.label),
+                    label: messages(option.label),
                   }))}
                   onChange={setThreadSort}
                   direction={
@@ -3915,7 +3918,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           value: threadSortDirection,
                           options: THREAD_SORT_DIRECTION_OPTIONS.map((option) => ({
                             ...option,
-                            label: m(option.label),
+                            label: messages(option.label),
                           })),
                           onChange: setThreadSortDirection,
                         }
@@ -3931,10 +3934,25 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   label: project.displayName,
                   onRemove: () => toggleProjectScopeKey(project.projectKey),
                 })),
+                ...environments
+                  .filter(
+                    (environment) =>
+                      excludedEnvironmentIds.size > 0 &&
+                      !excludedEnvironmentIds.has(environment.environmentId),
+                  )
+                  .map((environment) => ({
+                    key: `environment:${environment.environmentId}`,
+                    label: environment.label,
+                    onRemove: () => {
+                      const next = new Set([...excludedEnvironmentIds, environment.environmentId]);
+                      changeEnvironmentFilter(next.size === environments.length ? new Set() : next);
+                    },
+                  })),
               ]}
               onClearFilters={() => {
                 setUnreadOnly(false);
                 setProjectScopeKeys([]);
+                changeEnvironmentFilter(new Set());
               }}
               onNewThread={handleNewThreadClick}
               newThreadDisabled={projects.length === 0}

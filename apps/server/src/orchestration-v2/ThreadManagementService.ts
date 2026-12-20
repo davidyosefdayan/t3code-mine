@@ -152,6 +152,7 @@ function existingThreadIdsForCommand(
     case "delegated_task.remote.request":
     case "delegated_task.remote.complete":
     case "delegated_task.remote.start":
+    case "delegated_task.remote.followup":
     case "delegated_task.remote.stop":
       return [command.parentThreadId];
     case "thread.created.record":

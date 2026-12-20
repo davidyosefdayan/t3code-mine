@@ -336,6 +336,8 @@ effectIt.effect(
             // 2. Becoming visible sends only the current watermark (never the earlier hidden at(10)).
             rejectNextVisit = true;
             yield* SubscriptionRef.set(viewing, true);
+            // Personal build: a return to the app counts once it stays this long.
+            yield* TestClock.adjust(`${RETURN_TO_VIEW_DWELL_MS} millis`);
             expect(yield* Queue.take(commands)).toMatchObject({
               type: "thread.visit",
               threadId,

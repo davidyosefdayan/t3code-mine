@@ -1,8 +1,8 @@
 // Personal build: the pull request filters that are on, as removable chips
 // under the sidebar search bar.
-import { msg, type Msg } from "gt-react";
+import { msg, mSource, type Msg } from "gt-react";
 
-import { m, type MessageResolver } from "~/i18n/messages";
+import { type MessageResolver } from "~/i18n/messages";
 import type { ListFilterChip } from "../page/ListSearchBar";
 import type { PullRequestListPreferencePatch } from "./pullRequestListPreferences";
 import { INVOLVEMENT_TABS, STATE_TABS } from "./pullRequestListOptions";
@@ -41,7 +41,7 @@ export function pullRequestFilterChips(
   search: PullRequestsSearch,
   scope: { readonly projectTitle?: string | undefined; readonly serverLabel?: string | undefined },
   update: (patch: PullRequestListPreferencePatch) => void,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ListFilterChip[] {
   const chips: ListFilterChip[] = [];
   if (search.state !== "open") {

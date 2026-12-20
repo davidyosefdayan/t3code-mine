@@ -11708,20 +11708,6 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
           ) IS NOT NULL
         )
         AND NOT ${isSilentShellRun("candidate")}
-        -- Personal build: mirrors isDroppedFromQueue.
-        AND NOT (
-          candidate.status = 'cancelled'
-          AND json_extract(candidate.payload_json, '$.startedAt') IS NULL
-          AND candidate.completed_at IS NOT NULL
-          AND EXISTS (
-            SELECT 1 FROM orchestration_v2_projection_runs earlier
-            WHERE earlier.thread_id = ${threadId}
-              AND earlier.ordinal < candidate.ordinal
-              AND earlier.status <> 'queued'
-              AND (earlier.completed_at IS NULL
-                OR earlier.completed_at > candidate.completed_at)
-          )
-        )
       ORDER BY candidate.ordinal DESC, candidate.run_id DESC
       LIMIT 1
     )`;
@@ -12006,9 +11992,9 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
               -- index and stops at the first match; settled and archived rows
               -- skip it. Runless items count (imported V1 history).
               CASE
-                WHEN json_extract(t.payload_json, '$.archivedAt') IS NULL
-                  AND json_extract(t.payload_json, '$.settledAt') IS NULL
-                  AND json_extract(t.payload_json, '$.settledOverride') IS NOT 'settled'
+                WHEN t.archived_at IS NULL
+                  AND ${indexedField("$.settledAt")} IS NULL
+                  AND ${indexedField("$.settledOverride")} IS NOT 'settled'
                 THEN (
                   SELECT json_object(
                     'messageId', json_extract(reply.payload_json, '$.messageId'),
@@ -12035,6 +12021,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                 SELECT step.payload_json
                 -- Keep runs outermost so completed history is never scanned.
                 FROM orchestration_v2_projection_runs r
+                  INDEXED BY orchestration_v2_projection_runs_thread_status_idx
                 CROSS JOIN orchestration_v2_projection_turn_items step
                   INDEXED BY orchestration_v2_projection_turn_items_thread_run_idx
                 WHERE r.thread_id = t.thread_id

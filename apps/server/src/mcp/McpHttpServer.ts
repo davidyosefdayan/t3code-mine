@@ -1694,7 +1694,6 @@ export const layerPullRequestsToolkit = servedToolkitRegistration(
 ).pipe(Layer.provide(PullRequestWatchService.layer));
 
 const layerIssuesToolkit = servedToolkitRegistration(IssuesToolkit, IssuesHandlers.layer);
-const layerIssuesToolkit = toolkitRegistration(IssuesToolkit, IssuesHandlers.layer);
 // Personal build: Needs you marks and compacting once the turn ends.
 export const layerMessagesToolkit = toolkitRegistration(MessagesToolkit, MessagesHandlers.layer);
 

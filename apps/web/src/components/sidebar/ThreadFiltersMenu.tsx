@@ -1,9 +1,10 @@
 /**
- * Personal build: the Threads filter, the shared list filter menu with State
- * and Project. Projects keep their pin (pinned ones come first in every
- * project picker), and a right-click opens project settings.
+ * Personal build: the Threads filter, the shared list filter menu with State,
+ * Project and (with several) Environment. Projects keep their pin (pinned ones
+ * come first in every project picker), and a right-click opens project settings.
  */
-import { CircleDotIcon, LayersIcon, MessagesSquareIcon } from "lucide-react";
+import type { EnvironmentId } from "@t3tools/contracts";
+import { CircleDotIcon, LayersIcon, MessagesSquareIcon, ServerIcon } from "lucide-react";
 import { useState, type ComponentProps, type MouseEvent as ReactMouseEvent } from "react";
 
 import { useOrderWhileOpen } from "../../hooks/useOrderWhileOpen";
@@ -38,14 +39,34 @@ export function ThreadFiltersMenu(props: {
   onProjectSettings: (event: ReactMouseEvent<HTMLElement>, project: SidebarProjectSnapshot) => void;
   /** With projects on several machines, each row names its machine. */
   environmentBadge: Omit<ComponentProps<typeof ProjectEnvironmentBadge>, "group"> | null;
+  environments: ReadonlyArray<{ readonly environmentId: EnvironmentId; readonly label: string }>;
+  excludedEnvironmentIds: ReadonlySet<EnvironmentId>;
+  onChangeEnvironmentFilter: (excludedIds: ReadonlySet<EnvironmentId>) => void;
 }) {
   const [open, setOpen] = useState(false);
   // Pinning a row doesn't move it while the menu is open.
   const projects = useOrderWhileOpen(props.projects, (project) => project.projectKey, open);
-  const { environmentBadge } = props;
+  const { environmentBadge, environments, excludedEnvironmentIds } = props;
+  // Upstream's environment filter: none picked means all, as with projects.
+  const pickedEnvironments =
+    excludedEnvironmentIds.size === 0
+      ? []
+      : environments
+          .map((environment) => environment.environmentId)
+          .filter((id) => !excludedEnvironmentIds.has(id));
+  const toggleEnvironment = (id: EnvironmentId) => {
+    const picked = new Set(pickedEnvironments);
+    if (picked.has(id)) picked.delete(id);
+    else picked.add(id);
+    props.onChangeEnvironmentFilter(
+      picked.size === 0 || picked.size === environments.length
+        ? new Set()
+        : new Set(environments.map((e) => e.environmentId).filter((e) => !picked.has(e))),
+    );
+  };
   return (
     <ListFilterMenu
-      active={props.unreadOnly || props.selectedKeys.length > 0}
+      active={props.unreadOnly || props.selectedKeys.length > 0 || excludedEnvironmentIds.size > 0}
       onOpenChange={setOpen}
     >
       <ListFilterSubmenu
@@ -71,7 +92,7 @@ export function ThreadFiltersMenu(props: {
                   {environmentBadge ? (
                     <ProjectEnvironmentBadge group={project} {...environmentBadge} />
                   ) : null}
-                  {props.canPin(project) ? (
+                  {open && props.canPin(project) ? (
                     <ProjectPinButton
                       name={project.displayName}
                       pinned={project.pinned}
@@ -86,6 +107,23 @@ export function ThreadFiltersMenu(props: {
             }))}
             onToggle={props.onToggleProject}
             onClear={props.onClearProjects}
+          />
+        </>
+      ) : null}
+      {environments.length > 1 || excludedEnvironmentIds.size > 0 ? (
+        <>
+          <MenuSeparator />
+          <ListFilterMultiSubmenu
+            label="Environment"
+            all={{ value: "all", label: "All environments", icon: listFilterIcon(ServerIcon) }}
+            values={pickedEnvironments}
+            options={environments.map((environment) => ({
+              value: environment.environmentId,
+              label: environment.label,
+              icon: listFilterIcon(ServerIcon),
+            }))}
+            onToggle={toggleEnvironment}
+            onClear={() => props.onChangeEnvironmentFilter(new Set())}
           />
         </>
       ) : null}

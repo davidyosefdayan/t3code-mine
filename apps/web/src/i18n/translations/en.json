@@ -1818,6 +1818,26 @@
       }
     ]
   ],
+  "237d6784f11f577c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Updated Needs you ", ["count"], " time"],
+        "other": ["Updated Needs you ", ["count"], " times"]
+      }
+    ]
+  ],
+  "138c537dd173ec75": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to update Needs you ", ["count"], " time"],
+        "other": ["Tried to update Needs you ", ["count"], " times"]
+      }
+    ]
+  ],
   "44ffe89f0d8b4186": [
     [
       "count",
@@ -6131,6 +6151,7 @@
   "33097b99f6ffff3b": "The file is unavailable on this computer.",
   "5e082ee6394012c0": "Unable to drag file",
   "e053282fe38fdc95": "Version mismatch. Try syncing the client and server to the same T3 Code version.",
+  "488c1613dc2cac09": "A newer build of this server is available.",
   "5a9071da109c45cb": "That theme file is not valid JSON.",
   "891e0ec4c7b45484": "VS Code theme",
   "a7bcc4ed3e4e3383": "That VS Code theme has no \"editor.background\" color, so there is nothing to build a palette from.",
@@ -6313,7 +6334,6 @@
   "1c7a3992dd8e38af": "Copy ignored files",
   "7d4bb884e519b298": "Files are copied after the clone finishes. Folders git ignores whole, like node_modules, are left out.",
   "10da7d087cc8511f": "Close",
-  "68c3fc91482c027e": "Close (Esc)",
   "cfbdf75fdb0c8102": "Custom frontend",
   "3fe91fa543770231": "Configure…",
   "a348c948219c6dbf": "Restore bundled frontend",
@@ -6334,7 +6354,7 @@
   "a54a9f0d562e75b2": "Recursive",
   "6da640c1bb806b85": "Top level only",
   "c9b52596d9e065c0": "Skip",
-  "3156e97be5954f86": "Current worktree",
+  "78d8c7798e055782": "Existing worktree",
   "cd3933c4d1740135": "Worktree",
   "beb2286a4d9c291d": "Local checkout",
   "b1c1e5a7e24221a9": ["Previous worktree (", ["branch"], ")"],
@@ -7752,6 +7772,9 @@
   "6268469827bc3657": "Plan Ready",
   "1afc6188772d29dd": "Could not snooze thread",
   "feb74aaaa671c005": "That snooze time has passed. Choose another time.",
+  "82225a5dc769fd4b": "Custom order",
+  "c1792bc2cfdda8d8": "Last activity",
+  "c363f865fafdad87": "Date created",
   "9fc9c45ad6a9bd17": "Thread action unavailable",
   "c09ae2eda0c0bdb5": "This connection cannot change one or more selected threads.",
   "b80b9f86f2172c46": "All projects",
@@ -7809,6 +7832,7 @@
   "5e26a7ec14a66804": ["Delete thread \"", ["title"], "\"?"],
   "58be89b53188dea6": "This permanently clears conversation history for this thread.",
   "2713f967f437f01d": "Failed to delete thread",
+  "33db9717f03232b4": "Unread",
   "2a75a0477e58f02c": ["Projects: ", ["projects"]],
   "055d31a92a3431ab": [["projects"], " · ", ["environments"]],
   "985e9f1dac7c604e": "Search projects",
@@ -7832,8 +7856,9 @@
     ]
   ],
   "a23adc330fb9a3a3": "Show less",
+  "6c0cbb43e05b3a05": "Needs you",
   "1c8202dc72ed807c": "Pinned",
-  "3b9253caa570fffe": "Active",
+  "c2b8eb501039c8aa": "Open",
   "abfca5724188e907": "Working",
   "738ac7479292dfc6": "Snoozed",
   "663f4b255cfd45d7": "Settled",
@@ -7843,6 +7868,7 @@
   "6392f9e0f61ae70c": "No projects yet",
   "19df05d390e2c3ae": "Show all projects",
   "84fa7d3765db7e84": "No threads yet",
+  "88d060479abb0ee1": "No unread threads",
   "5a1318ba39deca58": [
     {
       "i": 1,
@@ -8263,7 +8289,11 @@
           [
             "term",
             "select",
-            { "cr": "change request", "mr": "merge request", "other": "pull request" }
+            {
+              "cr": "change request",
+              "mr": "merge request",
+              "other": "pull request"
+            }
           ]
         ],
         "other": [
@@ -8272,7 +8302,11 @@
           [
             "term",
             "select",
-            { "cr": "change requests", "mr": "merge requests", "other": "pull requests" }
+            {
+              "cr": "change requests",
+              "mr": "merge requests",
+              "other": "pull requests"
+            }
           ]
         ]
       }
@@ -9421,6 +9455,7 @@
   "cf29d70fe35f9529": "Revert repositories too",
   "95021203628e2378": "Revert files too",
   "c1c9ebabaa960f8c": "Revert and keep changes",
+  "febf6f6fee5b8743": "The agent is working",
   "a1aa5adb2216d8b8": ["Approval from ", ["title"]],
   "a78c8455ab1af621": "Failed to submit approval decision.",
   "3c3c80c2618f768d": [
@@ -9696,6 +9731,7 @@
   "66641d0669ac2b37": "Image unavailable. The file may have been moved or deleted.",
   "99a118d99dd0626c": "Draw on image",
   "2b36dc7c5be8ad4e": "Next media",
+  "20d5b34570f657e6": "Media in this chat",
   "49e543f73bb88d18": "Reconnect to this environment and open the media again.",
   "d6b607cda6d4b09c": "The environment returned an invalid media URL.",
   "4e0710d19dfc2e7e": "Send this report to the T3 team?",
@@ -10207,6 +10243,7 @@
       }
     ]
   ],
+  "02ed74cfb939ab6e": "Queue",
   "6b837ae5c11a4055": ["Queued message ", ["position"], " of ", ["total"], ", not sent"],
   "6c0182b471cc57c5": ["Start a turn with this message (", ["shortcut"], ")"],
   "26b4f468ec940d81": ["Skip compaction and send this message (", ["shortcut"], ")"],
@@ -10234,6 +10271,8 @@
   ],
   "5d10a3131a8d5949": "Automation",
   "5582011065039481": "Agent",
+  "a2abf7c762846f68": "Image",
+  "532be2b293453f94": "Drag to reorder",
   "d506b798402041ab": "Send now",
   "0a390286be34ef82": "Saving",
   "aa48b4d278b7fae5": "Editing in the composer",
@@ -10380,6 +10419,9 @@
   "0e88ab9f5175886c": ["Dropped ", ["item"], " at ", ["target"], "."],
   "01c4c228140e4c4d": ["Move ", ["name"]],
   "3ed9c97f8d57c3ee": "Thread details",
+  "7963d3dbf50b87b3": "Couldn't change compaction for this chat",
+  "353f06a88a38cba6": "Compact now",
+  "0325345a208bc875": "Active",
   "43c5fbd02c6f330a": "Show less",
   "28d123ab4d64cf98": [
     "Show ",
@@ -11116,6 +11158,7 @@
   "44ac2acedecb3119": "Show full script",
   "24eea689f67a94a3": "Workflow started",
   "9ec40be10697b223": "Setting up worktree…",
+  "a069b8e067b76254": "Waiting for you",
   "46f608cd8fa95054": "Worktree ready, setup script failed",
   "969bb2ebedd0a18d": "Worktree ready",
   "82be4cf064746ea6": "Worktree setup failed",
@@ -11131,6 +11174,8 @@
   "ca5397d714dca11e": [["name"], ", zoomable image"],
   "a94e7cc3467cdfec": "Click to zoom in or return to fit. Pinch or Ctrl+scroll to zoom, scroll or drag to pan. Use Enter to toggle zoom, plus or minus to zoom, and 0 to fit.",
   "9cdd66bcf2496b9b": [["percent"], "% zoom"],
+  "0e4144a1fb4f4bd1": "Working for",
+  "f8fd74b6c67cc57c": "Worked for",
   "79f4f5308329d5ec": "The previous request may have started. Open its thread to check before sending again.",
   "4cc80e7eebc431d7": ["Could not start ", ["model"]],
   "0c2408352fbf45df": "Failed to send message.",
@@ -11850,6 +11895,8 @@
   "ad797bc56094cf47": "Restore 3D view",
   "1b47646e9cbdde4c": "Small",
   "bfe26ebd9eb97d4f": "Default",
+  "0e48b67a343a298c": ["Default (", ["tokens"], ")"],
+  "47e52d4a6198f00f": "Compacts at",
   "29d01a21b68f3db0": "Large",
   "fe5152e353840f46": "Extra large",
   "316ac452c3c225a4": "Portrait",
@@ -12051,6 +12098,12 @@
   "b4a42c255cfd77b7": "Alert text",
   "e17631514b1249e7": "Send",
   "abf353ad9fc0ef97": "Unknown",
+  "bebce1b489dc90e1": [["duration"], " left"],
+  "870a91739a011822": "Cache",
+  "1833499aeb9d6386": "While the agent works, each step keeps the cache from expiring.",
+  "57e5c9ddc226b151": "Replies are cheaper and faster while the cache lasts.",
+  "32f388f173dc1c64": "Compact when you return",
+  "c996738d3783c0ef": "Compact before cache expires",
   "0765135698602fa1": "Latitude",
   "36a71e4aa21e0b7a": "Longitude",
   "90487122b9954f87": "Location preset",
@@ -12661,6 +12714,14 @@
   "309a68dc21af399d": "Anyone",
   "4dc86e84bb5ece63": "The people could not be read",
   "4103b6b8e0ff3f46": "More people exist than are listed here.",
+  "5546f58116ab5ca5": [
+    "opened",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "85da5e5141fa2893": "Could not unlink the issue",
   "8b025c5face1b204": "Could not link the issue",
   "6d96e652810e6b8d": "The server refused it.",
@@ -12689,16 +12750,6 @@
   "29d8b88c443dab1f": "Recently updated",
   "b09ad1ea73a1d76c": "Newest",
   "ee07a37a7d4fa36f": "The next page failed.",
-  "2efc3a752cd1f1d3": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " project"],
-        "other": [["count"], " projects"]
-      }
-    ]
-  ],
   "66f919cd9fe92841": "This tracker cannot be read right now.",
   "487e4bdd845ad99f": "Issues breadcrumb",
   "d1e2a4e443e39c86": "Select an issue first",
@@ -12721,6 +12772,20 @@
   "50d0eefcbc70f840": "No issues under these filters.",
   "c9cae7bac5f42342": "Load more",
   "54f59582f641cbaf": "Issues",
+  "77c0f975e83753fb": "Issues",
+  "c8390096c9aa10c1": ["Assigned to ", ["assignee"]],
+  "68a79c41255647c1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " project hidden"],
+        "other": [["count"], " projects hidden"]
+      }
+    ]
+  ],
+  "39373c9161cf39dd": "No issue open",
+  "3fd8f2d443ee093e": "Pick one from the list to open it here.",
   "5e187b57c02408b8": "Issues Assigned to Me",
   "d10b9053652c352a": "App",
   "e97ae06dbdd1bb66": "Access",
@@ -13418,7 +13483,17 @@
   "ec4bf0bce12d6b9c": "Linking...",
   "3e42814d5a07cf27": "Link",
   "2fa87a620c5db1e0": "Link pull request",
-  "d623762e04508b76": [{ "i": 1, "v": "v" }, " wants to merge into ", { "i": 2, "v": "v" }],
+  "d623762e04508b76": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " wants to merge into ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
   "0c29d9cc83d6b7a4": "Could not save maintainer access",
   "0132728080519974": [
     "Failed to copy ",
@@ -15094,11 +15169,20 @@
   "096c369a6b22480b": "Sort",
   "78ed532fd774df56": "Load more pull requests",
   "406cdde8249ecb16": "Narrow your search to find more pull requests.",
+  "5f955953762ae522": "Search, or label:bug",
+  "c9ac2abfc60d6e94": "No pull request open",
   "8101d1c902969bf7": "Could not load pull requests",
   "90084d8fffa782d8": "Linked by you",
   "d7ed527e069220cf": "Created from this thread",
   "8f6d43742110dd63": "Linked by the agent",
-  "a3d03da7c8b9912e": ["linked", " ", { "i": 1, "v": "v" }],
+  "a3d03da7c8b9912e": [
+    "linked",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "3b86a20ad2f01d95": "Found in the stack",
   "edd5611a96a67013": "Dismissed",
   "3d6039f3e56f6448": "Waiting for host state",
@@ -15130,10 +15214,24 @@
   "5f029a6440de2840": "Linked items unavailable",
   "f4c3f09d10b451b3": "The thread's environment is not available.",
   "d2645d42c8609ac7": [
-    ["count", "plural", { "one": [["count"], " linked"], "other": [["count"], " linked"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " linked"],
+        "other": [["count"], " linked"]
+      }
+    ]
   ],
   "5b244ccb8a5d771e": [
-    ["count", "plural", { "one": [["count"], " open"], "other": [["count"], " open"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " open"],
+        "other": [["count"], " open"]
+      }
+    ]
   ],
   "106c1bf3308a8c33": "Watching: the agent wakes when checks finish, someone comments, or the branch conflicts",
   "15a560968264b0ed": "Open",
@@ -15213,6 +15311,11 @@
     ["providerName"],
     "."
   ],
+  "ee17827f28e424a7": "No drafts",
+  "5c1d2b6a4c2adc66": "Checks passing",
+  "157fff4c984665e4": "Checks failing",
+  "6367cc71cbf0bd44": "Any state",
+  "1f98096d0fadb260": ["by ", ["author"]],
   "c25af012d8b60677": "Open",
   "5fff69737b24d87d": "Draft",
   "bcdbd67c1aa33eca": "Closed",
@@ -15662,8 +15765,6 @@
   "409e93ab18470e6c": "Adjust the contrast of colors and borders across the interface.",
   "08e2a3703f431839": "Reset contrast to default",
   "8f3d078ad0b3d58a": "Contrast",
-  "1ec7e7bb272d81c4": "Higher values make menus, dialogs, and the composer more solid.",
-  "2fa3191da06ef7ad": "Reset glass opacity to default",
   "0652b727552bc684": "Glass opacity",
   "1813954669ddaa0c": "Set how wide messages and the composer can grow on large screens.",
   "7f4b166614d1fe7c": "Reset chat width to default",
@@ -15824,7 +15925,16 @@
   "e05df18a60c4310e": "Shared policy",
   "1a242d5421628927": "Controls whether background work may run after a subscribed interval fires.",
   "77fdf9a4e5c0285d": "Refresh remote branch status in the background.",
-  "f611fca39aa67e8f": [["count", "plural", { "one": "second", "other": "seconds" }]],
+  "f611fca39aa67e8f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "second",
+        "other": "seconds"
+      }
+    ]
+  ],
   "ec045fc4902f8611": "Provider health interval",
   "bae66b38e31db722": "Refresh provider availability, versions, and auth state. Model catalog updates follow Provider update checks.",
   "4105164e21ea3baf": "Host power monitor",
@@ -16160,7 +16270,6 @@
     " to use OpenRouter dictation."
   ],
   "d7acad5dde4c1d1b": "Checking for an API key…",
-  "8257030da7a4ad4e": "Model",
   "e3202f9db28aaf1c": [
     "Ask an administrator on ",
     {
@@ -17359,15 +17468,12 @@
   "a5660eb857f3a3e2": "When you ask, agents show you a short report about T3 Code and send it to the T3 team if you approve.",
   "f3bab99c3035d8e4": "Agents also report T3 Code problems they hit on their own, such as a T3 tool that failed.",
   "9d32746c0e493ffb": "Beta",
-  "305873990baf4738": "Group sidebar threads into project folders. Pinned threads stay on top, and Snoozed and Settled stay below the folders.",
   "36cb362e5532a52c": "Turn off boring sidebar",
   "2538540e3b2f58ed": "Turn on boring sidebar",
   "ccc1e5c173b087a2": "Boring sidebar (group by project)",
   "163de303cac06994": "In the sidebar, choose Add to group… or Move to group… (under Organize if shown). Forks and agent-started threads join automatically. Subagents stay separate.",
   "2f50aa20dc2b1bf0": "Thread groups",
   "5e44213d3518a6cd": "beta group related threads sidebar machines add to group move to group organize by topic projects forks subagents",
-  "d15c3375b72fa1de": "Show folder threads on two lines: the title, then the items you place on the sidebar thread card in Appearance.",
-  "6601877529f4e924": "Two-line folder rows",
   "ce10c93218c1a0df": "Tint a thread group and its threads with the group's icon color.",
   "76d55f86413808ad": "Group color background",
   "0fe6e693462795bc": "beta thread group tint colour background highlight sidebar",
@@ -18918,7 +19024,6 @@
   "6a994710fa6038b8": "In-app notifications",
   "34e6a30e96e3a25c": "Project Grouping",
   "c1ad7ceaf68ebad5": "Project order",
-  "557a6e22489fb58d": "Working section",
   "2cbe9321e5d8acd4": "Auto-settle inactive threads",
   "388f38e8ab00ab3f": "Keep threads with a PR",
   "b30df6c651944a20": "Auto-settle merged threads",
@@ -18963,7 +19068,6 @@
   "d3fcfd3978110b84": "Reset project grouping to default",
   "dc07aa37cbf0c321": "Project grouping",
   "2d56fec612cd7754": "Reset project order to default",
-  "a5169b903d6a9126": "Reset working section to default",
   "3ab816eed991790d": "Confirmations",
   "4eb6ec087020ac5a": "Reset unpin confirmation to default",
   "9bbc5272ef9e9c14": "Confirm thread unpinning",
@@ -19097,7 +19201,6 @@
   "cbf6a6bbc17e75e1": "Show a toast when another thread finishes, fails, or needs input or approval while this app has focus.",
   "83ca942c7163904f": "Combine matching repositories across environments.",
   "609da998ca13521e": "Order of projects in the sidebar project picker and command palette.",
-  "b4c541137a76b351": "Fold working and monitoring threads into a Working section. They return to the top of the inbox when they need you. The boring sidebar in Labs has no Working section.",
   "e815f49e5abedcfd": "Ask before unpinning a thread from the pinned section.",
   "41210f99adeeba78": "Require a second click on the inline archive action before a thread is archived.",
   "84f3d2cefc8d2a74": "Ask before deleting a thread and its chat history.",
@@ -19291,6 +19394,7 @@
   "a8c2b705bbb43a80": "No matches found.",
   "9918143fb25b59c9": "Settings sections",
   "37f93cf8a394f529": "Search",
+  "8d836c68725965f0": "Nothing matches",
   "776b57ff6b80a04d": "Search settings",
   "9576ed9e37ba8a78": "Clear settings search",
   "df39fd80b3b9e7e7": "Settings search results",
@@ -19332,6 +19436,7 @@
   "cb332e8a6e430232": ["Move ", ["item"]],
   "195f45e34fcbb18e": "Icon only",
   "410063bc7b926619": "Icon and name",
+  "4f05d5b0e82d8154": "Icon, name and text",
   "7d87cf28496f22d7": "One line",
   "c47dc3908b63dd1e": "Wrap to two lines",
   "e829707b333ba513": ["Show ", ["item"], " as"],
@@ -20335,7 +20440,7 @@
   "4ab1ca1cbcc0fcf8": "Add dark palette",
   "f2ba1c687d850d82": "Theme name",
   "7634aedf589a2967": "Colors",
-  "9c835b82b11f1cf2": "Two colors, rest derived",
+  "fc38fd7ae836ff02": "Three colors, the rest follow",
   "c3dd9706be366db1": "No matches.",
   "d903af728ec7958b": "Custom CSS",
   "23f99241c3cb2efc": "Saved with this theme and included when you export it. Web and desktop only. Rules that load remote files are ignored.",
@@ -20450,7 +20555,6 @@
   "51a0a7b4979ebaaf": "Follow the system appearance",
   "0c77a4b58ee4661c": "Use light mode",
   "ed5c578b721bb839": "Use dark mode",
-  "c723e7e9b895c396": [["label"], " copy"],
   "0ba43ff0bdd2944b": [
     [
       "count",
@@ -20782,6 +20886,7 @@
   "dc4980666a27677e": "All languages",
   "111dbc8f88feacff": "No languages match.",
   "003aa9115365f752": "Sort by",
+  "390a1bd57e05aa37": "Order",
   "736406a96ddadcd8": "Downloaded only",
   "0b5ab0399461fdbd": "Use existing",
   "790951b4fc82052f": "Test model",
@@ -20968,7 +21073,6 @@
   "8892e553d5365d77": "Themes",
   "3dd10a16cd11acfb": "appearance colors palette custom import",
   "72710f5a2462e0da": "colors borders interface",
-  "b6ed2aab885b4c44": "transparent transparency solid menus dialogs composer",
   "621bd3cfb98d4ac9": "red green blue orange additions deletions changes counts palette colorblind",
   "a85e5014889a9732": "wide full width column layout messages composer monitor",
   "43641551d79f7e37": "wide full width inline page render chart dashboard artifact centered",
@@ -20990,9 +21094,6 @@
   "f1057208d1899124": "snooze presets times later tonight tomorrow next week remind",
   "79cc709a153be9b7": "usage quota rate limit reset wake recover continue",
   "97159b8f9c3349a4": "usage quota rate limit reset recover continue",
-  "cac7d70a0cd22347": "hide fold running monitoring threads inbox sidebar shelf",
-  "743dda5e37bdd614": "beta folders project tree classic sidebar",
-  "43eeee8c6cc810b8": "beta boring sidebar folder rows multiline branch pull request details",
   "87826b0c9c56666e": "hide tool calls commands edits searches work log activity quiet chat zen final answers only",
   "c5fe746ec731243f": "accessibility a11y screen reader nvda jaws voiceover orca narrator speech announce read aloud messages activity steps",
   "6a6e92b79568d715": "accessibility a11y screen reader nvda jaws voiceover orca narrator window title tab title alt tab taskbar thread status order working approval",
@@ -21208,8 +21309,27 @@
   "a294d1740aa48375": "Press shortcut…",
   "9648647691fbd9e4": "Change shortcut",
   "5d79960ab601b701": "Choose shortcut",
+  "0541aa7bd4b27cff": "1 needs you",
+  "536f22b18be19223": [["count"], " need you"],
+  "13540218591f694b": [["count"], " unread"],
+  "2ae0f70c176b6376": ["Threads, ", ["detail"]],
+  "601d871d7c77c842": ["“", ["action"], "” isn’t available on this screen"],
+  "01a8b84a3c6e6696": [
+    "Pin commands here: in the command palette, highlight one and press ",
+    ["shortcut"],
+    " or click its pin"
+  ],
+  "5e06fb141275312f": "Pin commands here: in the command palette, click a command's pin",
+  "14860e8cd952d1ca": "Move left",
+  "fd3cae74f96bbb15": "Move right",
+  "a4e575d8f8d4ac5a": "Unpin from top bar",
+  "eee1d136bbc5c4ba": "More pinned actions",
   "2fbd421139ce3c29": "Go back",
   "c4828c33d09ed09c": "Go forward",
+  "cf09df2942f37b47": "Search threads, projects, and commands",
+  "6d45e4147fa299c7": "Pin actions",
+  "2e25ceba1f373a10": "More pinned actions",
+  "6c95660216a937dc": "Search threads, projects, and commands",
   "18600b36873c0a35": "T3 Code home",
   "aba2fe3ecdb4e1ed": [
     [
@@ -21312,6 +21432,9 @@
   ],
   "5b43574dce682f85": "Error occurred",
   "f923e3ed6cf7fd31": "Snooze thread",
+  "99e9168b9c4405ca": "Draft",
+  "70130c3d39a795b0": "Mark as read",
+  "6697777f0efc4822": "Mark as unread",
   "9440a93941cd8f94": "Setting up",
   "9d97a7f9e1151ede": "Goal",
   "a64bf8a49e0b84ca": "Working",
@@ -21347,6 +21470,7 @@
     ]
   ],
   "2e39e8c8279662d7": "Wake thread now",
+  "afdf70095e53091c": "Dismiss from Needs you",
   "a8f30f631e2b010e": "Waiting to sync with its environment",
   "374dac09151d4578": "Pending",
   "aca5896600bf173e": "You're currently checked out on another branch.",
@@ -21368,6 +21492,7 @@
   "4851fe12e61ec84b": "Dismiss Woke notification",
   "4fca00950ff1db87": "Regenerating title",
   "467c8192b9726ba6": "Un-settle thread",
+  "a114bb55585425b5": "Dismiss from Needs you",
   "9e8470dfcf1004d6": "Settle thread",
   "a50ebf873ed7e8af": [
     [
@@ -21831,7 +21956,6 @@
   "9c015d3d034316cb": "Use arrow keys to adjust the focused value. Hold Shift for larger steps. Use Home and End for the minimum and maximum. Press Tab to move between saturation and brightness.",
   "d1e37949be64f38d": "Close",
   "38f796092bf8ccab": "Close",
-  "01b207e2441ffb52": "Show sidebar",
   "5cf7212ba26f2046": "Resize Sidebar",
   "8f4c3f16439debac": "Toggle Sidebar",
   "5e7d5c2a89f66d14": "Drag to resize sidebar",
@@ -21961,14 +22085,6 @@
   "982fab1ffc4881b4": [["label"], " (", ["shortcut"], ")"],
   "8b0f4fd2fc72dc41": [["start"], " to ", ["end"]],
   "40093c0b46900f0d": "Usage breadcrumb",
-  "5adbe01453656c71": "Usage period",
-  "8751a5e7387b6e20": "Usage metric",
-  "5261e23d30fab800": "Refresh limits",
-  "956bbf714c7aa12a": "Refresh usage",
-  "d2da9b34a4ad54f6": "Connect an environment to see limits.",
-  "7c77c69eb7aa0d05": "Connect an environment to see usage.",
-  "748868c96e771b99": "Select an environment to see limits.",
-  "9f69134e21a5865e": "Select an environment to see usage.",
   "451292eabe8e5d5a": [["environment"], ": ", ["error"]],
   "fb8d1b27c581abb5": [
     [
@@ -21980,8 +22096,6 @@
       }
     ]
   ],
-  "d818fe0e2e529c56": "API estimate",
-  "5966626a3cd05f14": "Unpriced usage details",
   "a9f93d88f46da966": [
     ["share"],
     " of cost · ",
@@ -21997,19 +22111,8 @@
     ]
   ],
   "537e46319d96bb6d": [["share"], " of tokens · ", ["cost"]],
-  "68fe54fc4a6d82fb": "Hourly processed tokens",
-  "f1c45cccbcfd7a51": "Hourly cost",
-  "0c581a229e4b9f18": "Daily processed tokens",
-  "49d64133cd934a93": "Daily cost",
-  "1970dd579f8318a4": "Processed tokens",
-  "30337227be32fc13": "Cached input",
-  "75c9bfc379dc7215": "Uncached input",
-  "4d2f2a8680252882": "Output",
-  "3871b65032981a52": "Cache savings",
-  "d31a081b889a9bd7": "Usage breakdown",
   "867635f7b1a0258b": "Hour",
   "1a0bf0162853daed": "Day",
-  "0aa37dcd9bafb7d8": "Usage breakdown by time",
   "59e2cb8caa77614c": [
     "Counted once across environments sharing a transcript directory: ",
     ["sources"]
@@ -22025,21 +22128,8 @@
     ]
   ],
   "6595ad358d877e28": "Filter environments",
-  "05df841368f3c7ec": "Some environments could not report usage",
   "d66fb5526257009b": "Scanning…",
   "9e0cde6ba449c59f": "Ready",
-  "cd31d4062208981f": "All providers",
-  "8a34e6f68c332c58": "No providers",
-  "ad11c55af6f82c01": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " providers"],
-        "other": [["count"], " providers"]
-      }
-    ]
-  ],
   "19ace67a44293eba": "Usage",
   "735721dc1728e03f": [
     "API estimate excludes ",
@@ -22049,20 +22139,10 @@
     },
     " unpriced records."
   ],
-  "6753deea17e91bf5": "ChatGPT shared usage",
-  "b3481abb98960bd9": "Totals",
-  "8a86175b5560c0b4": "Breakdown",
-  "f144193ca84271f5": "Cost",
-  "fc41173bcd7495a4": "Share",
-  "b4ae29a86f8a6ade": "Tokens",
-  "49c4cd88ca4d260a": "No activity in this window.",
-  "0a492183a4c7bb3d": "Unpriced",
   "7853bd9e23f25bb6": "Total",
+  "f4d7137362fb7984": "Using it faster than the week",
+  "aa04b8067be3f36f": "Room to spare",
   "873ae13250e5bc5c": "All environments",
-  "e051bdc6c63a0b4b": "No environments connected.",
-  "b11af3f3da3d494e": "Totals are partial while selected environments scan.",
-  "8062808b87ce6032": "Model prices",
-  "cf5409d12fc3f53b": "All providers",
   "624edfb10567d447": "Prices not loaded",
   "2614b8d802282577": "Read-only access",
   "2ffd304d8c1d42b1": "Enter a model ID.",
@@ -23257,6 +23337,11 @@
   "7fb7ec3e37bcad13": "Couldn't save. Try again.",
   "a1cf50ddc345b7f3": "Search archived threads",
   "7396d44bd1e6a2d7": "Clear search",
+  "2621a0e3ec3f9b73": ["Remove filter: ", ["filter"]],
+  "6ff0752ae5abd3ee": "Clear",
+  "ae0734a6d57c9728": "Filters (on)",
+  "7bfe6d72241ff293": "Filters",
+  "6546888f0ecb18c5": ["Sort: ", ["sort"]],
   "17465962a6b31078": "No matching archived threads",
   "bf48d23c0e9359d6": "Try another title, project, or environment.",
   "50423d47fe8e463f": "This copy can’t install updates. Run the AppImage directly or install the .deb on Ubuntu or Debian.",
@@ -23419,8 +23504,23 @@
   "a0a40e4f3b7652dd": [["label"], " entries"],
   "6bfbb7478e35f0f6": "dictionary",
   "08af79b31299d04c": [
-    { "i": 1, "v": "v" },
-    { "t": "span", "i": 2, "c": [" ", "via", " ", { "i": 3, "v": "v" }] }
+    {
+      "i": 1,
+      "v": "v"
+    },
+    {
+      "t": "span",
+      "i": 2,
+      "c": [
+        " ",
+        "via",
+        " ",
+        {
+          "i": 3,
+          "v": "v"
+        }
+      ]
+    }
   ],
   "1d39176684bf17b3": "Couldn't insert skill instructions. Choose a complete, readable local skill file.",
   "c626556267b04869": "Dictation wasn’t sent. Secure or remove the keys in the original draft, then send again.",
@@ -23444,11 +23544,21 @@
     " owner in Source control settings."
   ],
   "a21254b9f28477f8": [["label"], " account for ", ["repository"]],
-  "ee6b90e6f14ca6b5": ["Default (", { "t": "RedactedLogin", "i": 1 }, ")"],
+  "ee6b90e6f14ca6b5": [
+    "Default (",
+    {
+      "t": "RedactedLogin",
+      "i": 1
+    },
+    ")"
+  ],
   "affaa9baf4210546": "Default",
   "9074ac3bf0bf490a": [
     "This login is no longer signed in, so ",
-    { "i": 1, "v": "v" },
+    {
+      "i": 1,
+      "v": "v"
+    },
     " uses the default account."
   ],
   "4e1b110c75783939": "Clear override",

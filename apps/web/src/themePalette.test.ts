@@ -92,6 +92,9 @@ describe("theme files", () => {
     const reserved = theme("Dark \u591c");
     expect(withInstalledThemeId(reserved, [theme("Dark \u591c", "dark-vscode")]).id).toBe(
       "dark-vscode",
+    );
+  });
+
   // Personal build: rail colors, icons and photos, and the fork's reserved theme ids.
   it("reads rail colors, icons and photos from theme files and reserves the built-in Mine theme ids", () => {
     const file = { version: THEME_FILE_VERSION, appearance: "dark", name: "Night" };

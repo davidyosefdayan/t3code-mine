@@ -331,7 +331,9 @@ function applyTheme(
   applyThemePalette(resolveThemeHalf(theme, themeHalves, resolvedTheme), resolvedTheme);
   // Personal build: the Dock icon follows the theme.
   const dockTheme = getThemeDefinition(resolveThemeHalf(theme, themeHalves, resolvedTheme));
-  syncDockIcon(resolvedTheme === "dark" ? (dockTheme?.iconDark ?? dockTheme?.icon) : dockTheme?.icon);
+  syncDockIcon(
+    resolvedTheme === "dark" ? (dockTheme?.iconDark ?? dockTheme?.icon) : dockTheme?.icon,
+  );
   document.documentElement.classList.toggle("dark", resolvedTheme === "dark");
   lastAppliedTheme = snapshot;
   syncBrowserChromeTheme();

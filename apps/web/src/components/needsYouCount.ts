@@ -6,7 +6,7 @@ import type { ThreadWaitingOnYouKind } from "@t3tools/contracts";
 import { effectiveSnoozed, threadWokeAt } from "@t3tools/client-runtime/state/thread-settled";
 
 import { useNowMinute } from "../hooks/useNowMinute";
-import { useDelegatedUnderParent, useThreadShells } from "../state/entities";
+import { useDelegatedUnderParent, useQuietThreadShells } from "../state/entities";
 import { environmentServerConfigsAtom } from "../state/server";
 import { setNotificationBadge } from "../threadNotifications";
 import { useUiStateStore } from "../uiStateStore";
@@ -192,7 +192,7 @@ export function countThreadsNeedingYou(
 
 /** The count for the Dock badge and the rail's Threads dot. */
 export function useNeedsYouCounts(): NeedsYouCounts {
-  const threads = useThreadShells();
+  const threads = useQuietThreadShells();
   const delegatedUnderParent = useDelegatedUnderParent();
   const serverConfigs = useAtomValue(environmentServerConfigsAtom);
   const localLastVisitedAtByKey = useUiStateStore((state) => state.threadLastVisitedAtById);

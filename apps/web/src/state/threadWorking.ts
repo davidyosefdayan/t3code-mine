@@ -40,7 +40,11 @@ export function createThreadWorkingSignal() {
       observed = unpinned(threads);
       const before = observation;
       observation = tracker.observe(observed);
-      if (observation !== before) changed();
+      if (
+        observation !== before &&
+        threads.some((thread) => observation.isWorking(thread) !== before.isWorking(thread))
+      )
+        changed();
     },
     subscribe(listener: () => void) {
       listeners.add(listener);

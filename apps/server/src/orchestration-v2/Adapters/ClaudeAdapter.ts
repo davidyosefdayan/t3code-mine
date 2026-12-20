@@ -15257,7 +15257,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
         // since Claude ranks CLAUDE_CODE_AUTO_COMPACT_WINDOW above the autoCompactWindow setting.
         const applyCompactWindowLive = Effect.fnUntraced(function* (
           live: ClaudeLiveQueryContext,
-          turnInput: ProviderAdapter.ProviderAdapterV2TurnInput,
+          turnInput: ProviderAdapter.ProviderAdapterTurnInput,
         ) {
           const window = turnInput.appThread.autoCompactWindow ?? null;
           if (live.compactWindow === window) return;

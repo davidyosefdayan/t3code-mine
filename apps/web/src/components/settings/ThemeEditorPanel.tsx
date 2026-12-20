@@ -1001,7 +1001,6 @@ export function ThemeEditorPanel({
             },
             messages,
           ),
-          ...(icon ? { icon } : {}),
           ...(backdrop ? { backdrop } : {}),
         });
       }

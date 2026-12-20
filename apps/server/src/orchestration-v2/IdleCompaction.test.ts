@@ -357,125 +357,7 @@ describe("IdleCompactionService", () => {
         projectDisabled: false,
         ...scenario,
       } as const;
-      return Effect.scoped(
-        Effect.gen(function* () {
-          yield* TestClock.setTime(NOW_MS);
-          const selectedInstance = ProviderInstanceId.make(
-            "instance" in test ? test.instance : "claudeAgent",
-          );
-          const driver = ProviderDriverKind.make("driver" in test ? test.driver : "claudeAgent");
-          const base = records({ cacheExpiresInMs: 2 * MINUTE_MS });
-          const data: OrchestrationV2ThreadProjection = {
-            ...base,
-            thread: {
-              ...base.thread,
-              ...("disabled" in test ? { autoCompactDisabledAt: at() } : {}),
-              ...("requested" in test ? { compactAfterRunId: runId } : {}),
-              providerInstanceId: selectedInstance,
-              modelSelection: { ...base.thread.modelSelection, instanceId: selectedInstance },
-            },
-            runs: base.runs.map((run) => ({
-              ...run,
-              providerInstanceId: selectedInstance,
-              modelSelection: { ...run.modelSelection, instanceId: selectedInstance },
-            })),
-            providerThreads: base.providerThreads.map((thread) => ({
-              ...thread,
-              driver,
-              providerInstanceId: selectedInstance,
-            })),
-            attempts: [],
-            nodes: [],
-            subagents: [],
-            providerSessions: [],
-            plans: [],
-            checkpointScopes: [],
-            checkpoints: [],
-            contextHandoffs: [],
-            visibleTurnItems: [],
-            updatedAt: at(),
-          };
-          let historyReads = 0;
-          let dispatches = 0;
-          const done = yield* Deferred.make<void>();
-          const tracer = Tracer.make({
-            span(options) {
-              const span = new Tracer.NativeSpan(options);
-              const end = span.end.bind(span);
-              span.end = (...args) => {
-                end(...args);
-                if (span.name === "IdleCompactionService.compactWhenDue")
-                  Deferred.doneUnsafe(done, Effect.void);
-              };
-              return span;
-            },
-          });
-          const dependencies = Layer.mergeAll(
-            Layer.mock(Orchestrator.OrchestratorV2)({
-              streamDomainEvents: Stream.make({
-                id: EventId.make("idle-completed"),
-                type: "run.updated",
-                threadId,
-                runId,
-                occurredAt: at(),
-                payload: data.runs[0]!,
-              }),
-              dispatch: () =>
-                Effect.sync(() => {
-                  dispatches++;
-                  return { sequence: 1, storedEvents: [] };
-                }),
-            }),
-            Layer.mock(ProjectionStore.ProjectionStoreV2)({
-              getThread: () => Effect.succeed(data.thread),
-              getRecentlyCompletedRuns: () => Effect.succeed([]),
-              getThreadRecords: () =>
-                Effect.sync(() => {
-                  historyReads++;
-                  return data;
-                }),
-              getMessagesById: () => Effect.succeed(new Map()),
-            }),
-            Layer.mock(ServerSettings.ServerSettingsService)({
-              getSettings: Effect.succeed({
-                ...DEFAULT_SERVER_SETTINGS,
-                idleCompaction: test.mode,
-                providerInstances:
-                  "unconfigured" in test
-                    ? {}
-                    : {
-                        [selectedInstance]: {
-                          driver,
-                          enabled: test.enabled,
-                          config: { idleCompaction: test.override },
-                        },
-                      },
-                projectSettingsOverrides: test.projectDisabled
-                  ? {
-                      [data.thread.projectId]: {
-                        providerInstances: { [selectedInstance]: { enabled: false } },
-                      },
-                    }
-                  : {},
-              }),
-            }),
-            noScheduledTasks,
-          );
-          yield* Effect.gen(function* () {
-            const service = yield* IdleCompactionService.make;
-            yield* service.start();
-            yield* Deferred.await(done);
-          }).pipe(Effect.provide(dependencies), Effect.withTracer(tracer));
-          expect(historyReads).toBe(test.reads);
-          expect(dispatches).toBe(test.reads);
-        }),
-      );
-    },
-  );
-
-  it.effect("keeps the latest run's compaction when an earlier run reports completed again", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
+      return Effect.gen(function* () {
         yield* TestClock.setTime(NOW_MS);
         const selectedInstance = ProviderInstanceId.make(
           "instance" in test ? test.instance : "claudeAgent",
@@ -486,6 +368,8 @@ describe("IdleCompactionService", () => {
           ...base,
           thread: {
             ...base.thread,
+            ...("disabled" in test ? { autoCompactDisabledAt: at() } : {}),
+            ...("requested" in test ? { compactAfterRunId: runId } : {}),
             providerInstanceId: selectedInstance,
             modelSelection: { ...base.thread.modelSelection, instanceId: selectedInstance },
           },
@@ -546,7 +430,16 @@ describe("IdleCompactionService", () => {
         });
         yield* Effect.gen(function* () {
           const sink = yield* EventSink.EventSinkV2;
-          yield* sink.write({ events: seedEventsFromRecords(data, "eligible") });
+          // Personal build: still running at start, so the restart re-arm leaves it to the live event.
+          yield* sink.write({
+            events: seedEventsFromRecords(
+              {
+                ...data,
+                runs: data.runs.map((run) => ({ ...run, status: "running", completedAt: null })),
+              },
+              "eligible",
+            ),
+          });
           const service = yield* IdleCompactionService.make;
           yield* service.start();
           yield* Effect.yieldNow;
@@ -568,6 +461,31 @@ describe("IdleCompactionService", () => {
         expect(dispatches).toBe(test.reads);
       });
     },
+  );
+
+  it.effect("re-arms a waiting compaction after a restart", () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(NOW_MS);
+      const data = records({ cacheExpiresInMs: 10 * MINUTE_MS });
+      const dispatched: Array<string> = [];
+      const runtimeLayer = makeIdleCompactionRuntime({
+        settings: { idleCompaction: "beforeCacheExpires" },
+        onDispatch: (commandId) => {
+          dispatched.push(commandId);
+        },
+      });
+      yield* Effect.gen(function* () {
+        const sink = yield* EventSink.EventSinkV2;
+        // Completed before this start, as after a restart: no live completion arrives.
+        yield* sink.write({ events: seedEventsFromRecords(data, "restart") });
+        const service = yield* IdleCompactionService.make;
+        yield* service.start();
+        yield* TestClock.adjust(7 * MINUTE_MS);
+        expect(dispatched).toEqual([]);
+        yield* TestClock.adjust(1 * MINUTE_MS);
+      }).pipe(Effect.provide(runtimeLayer));
+      expect(dispatched).toEqual(["server:idle-compact:idle-thread:run-1"]);
+    }),
   );
 
   it.effect("keeps the latest run's compaction when an earlier run reports completed again", () =>

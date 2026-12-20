@@ -1216,7 +1216,9 @@ const PROVIDER_STATUS_DEBOUNCE_MS = 200;
 // Middleware added later wraps middleware added earlier, so instrumentation wraps authorization.
 const ServerWsRpcGroup = WsRpcGroup.middleware(RpcInstrumentation.RpcInstrumentation);
 // Personal build: the fork's methods get their own handler layer (see ForkWsRpcGroup).
-const UpstreamServerWsRpcGroup = UpstreamWsRpcGroup.middleware(RpcInstrumentation.RpcInstrumentation);
+const UpstreamServerWsRpcGroup = UpstreamWsRpcGroup.middleware(
+  RpcInstrumentation.RpcInstrumentation,
+);
 const ForkServerWsRpcGroup = ForkWsRpcGroup.middleware(RpcInstrumentation.RpcInstrumentation);
 
 type ServerWsRpc = RpcGroup.Rpcs<typeof UpstreamServerWsRpcGroup>;

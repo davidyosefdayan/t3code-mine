@@ -23,7 +23,10 @@ import {
 export const THEME_FILE_VERSION = 1 as const;
 
 // Personal build: theme files may also set the fork's optional rail roles.
-const THEME_COLOR_ROLE_SET: ReadonlySet<string> = new Set([...THEME_COLOR_ROLES, ...THEME_RAIL_ROLES]);
+const THEME_COLOR_ROLE_SET: ReadonlySet<string> = new Set([
+  ...THEME_COLOR_ROLES,
+  ...THEME_RAIL_ROLES,
+]);
 type AnyThemeColorRole = ThemeColorRole | ThemeRailRole;
 export type ThemeColorOverrides = Readonly<Partial<Record<AnyThemeColorRole, string>>>;
 export type ThemeVariantOverrides = Readonly<Partial<Record<ThemeAppearance, ThemeColorOverrides>>>;

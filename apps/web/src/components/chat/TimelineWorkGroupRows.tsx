@@ -115,6 +115,7 @@ export const WorkGroupSection = memo(function WorkGroupSection({
 });
 
 export function WorkingTimer({ createdAt }: { createdAt: string }) {
+  const m = useMessages();
   const { activeThreadEnvironmentId } = use(TimelineRowCtx);
   return (
     <span

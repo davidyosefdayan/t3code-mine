@@ -118,7 +118,6 @@ import { useHandleNewThread } from "../hooks/useHandleNewThread";
 import { useActiveCopyReferenceTarget } from "../hooks/useActiveCopyReferenceTarget";
 import { configuredHostedAppUrl } from "../hostedPairing";
 import { copyActiveReference, resolveActiveReferenceCopyTarget } from "../lib/copyThreadReference";
-import { copyActiveReference } from "../lib/copyThreadReference";
 import { useTheme } from "../hooks/useTheme";
 import { moveDraftToProject } from "../lib/moveDraftToProject";
 import {
