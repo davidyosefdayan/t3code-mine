@@ -63,11 +63,13 @@ function UsageRailTooltipRow({ ring }: { readonly ring: RailRing }) {
   const { pace } = ring;
   const [barRef, paceMark] = usePaceMark(ring.timeLeftPercent);
   const resetsIn = ring.nextReset ? formatResetsIn(ring.nextReset, ring.now, m) : null;
-  // Only running out before the reset needs words; otherwise the reset time says enough.
+  // Short: "On pace" when it lasts until the reset, else when it runs out.
   const paceText =
     ring.runsOutInMs !== null
       ? gt`Runs out in ${{ duration: formatDuration(ring.runsOutInMs, m) }}`
-      : null;
+      : pace !== null
+        ? gt`On pace`
+        : null;
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-center justify-between gap-3">
@@ -106,7 +108,7 @@ function UsageRailTooltipRow({ ring }: { readonly ring: RailRing }) {
       </div>
       {paceText || resetsIn ? (
         <div className="flex items-center gap-1.5 text-muted-foreground">
-          {paceText && pace ? <PaceIcon pace={pace} /> : null}
+          {pace ? <PaceIcon pace={pace} /> : null}
           {paceText ? <span>{paceText}</span> : null}
           {resetsIn ? <span className="ms-auto shrink-0 tabular-nums">{resetsIn}</span> : null}
         </div>
