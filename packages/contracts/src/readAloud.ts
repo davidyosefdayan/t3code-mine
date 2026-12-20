@@ -52,8 +52,11 @@ export const ReadAloudSettings = Schema.Struct({
 export type ReadAloudSettings = typeof ReadAloudSettings.Type;
 /** The speeds clients offer, within the settings' range. */
 export const READ_ALOUD_SPEEDS = [0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3] as const;
-/** The fastest a voice model speaks a request; faster settings speed up playback. */
-export const SPEECH_SYNTHESIS_MAX_SPEED = 1.5;
+/**
+ * Personal build: voices speak at their own pace and playback speeds them up, as models
+ * slur words when asked to talk faster. Slower settings still reach the model.
+ */
+export const SPEECH_SYNTHESIS_MAX_SPEED = 1;
 export const DEFAULT_READ_ALOUD_SETTINGS: ReadAloudSettings = {
   provider: "off",
   environmentId: null,

@@ -138,7 +138,13 @@ export async function listSiriVoices(): Promise<SiriVoices> {
       .filter((voice) => voice.installed && voice.language.startsWith("en"))
       .flatMap((voice) => siriVoiceFromAsset(voice) ?? [])
       // Of the older standard voices, only Nora is worth offering.
-      .filter((voice) => voice.kind === "expressive" || voice.name === "Nora");
+      .filter((voice) => voice.kind === "expressive" || voice.name === "Nora")
+      // The first voice is the default: American, then Aaron (male).
+      .toSorted(
+        (a, b) =>
+          Number(b.language === "en-US") - Number(a.language === "en-US") ||
+          Number(b.name === "Aaron") - Number(a.name === "Aaron"),
+      );
     return { supported: true, voices: found };
   } catch (error) {
     return {
