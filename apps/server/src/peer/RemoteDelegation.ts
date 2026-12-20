@@ -76,6 +76,23 @@ export const FollowRetrySchedule = Context.Reference<Schedule.Schedule<unknown>>
       ),
   },
 );
+/** How long a follower first waits before it looks for a later run of a finished task there. */
+const WATCH_FIRST_DELAY = Duration.seconds(15);
+/** While nothing runs there, it looks less often, backing off to this. */
+const WATCH_MAX_DELAY = Duration.minutes(2);
+/**
+ * Personal build: the pause before a finished task's follower looks there again for a later
+ * run, after `looks` found nothing; tests step it by hand.
+ */
+export const WatchPause = Context.Reference<(looks: number) => Effect.Effect<void>>(
+  "t3/peer/RemoteDelegation/WatchPause",
+  {
+    defaultValue: () => (looks) =>
+      Effect.sleep(
+        Duration.min(Duration.times(WATCH_FIRST_DELAY, 2 ** Math.min(looks, 8)), WATCH_MAX_DELAY),
+      ),
+  },
+);
 
 type ThreadScope = McpInvocationContext.McpThreadInvocationScope;
 
@@ -162,6 +179,7 @@ const isFinal = (error: OrchestratorMcpFailure) =>
 
 const make = Effect.gen(function* () {
   const followRetry = yield* FollowRetrySchedule;
+  const watchPause = yield* WatchPause;
   const forwarding = yield* PeerForwarding.PeerForwarding;
   const links = yield* PeerLinks.PeerLinks;
   const providerRegistry = yield* ProviderRegistry.ProviderRegistry;
@@ -576,6 +594,7 @@ const make = Effect.gen(function* () {
     stoppedThere: "ran-out" | "stopped" | undefined,
     stopCount?: number,
     executedModel?: string,
+    lastRunId?: RunId,
   ) {
     const attempt = yield* random.uuidV4();
     yield* threads
@@ -589,6 +608,7 @@ const make = Effect.gen(function* () {
         ...(stoppedThere === undefined ? {} : { stoppedThere }),
         ...(stopCount === undefined ? {} : { stopCount }),
         ...(executedModel === undefined ? {} : { executedModel }),
+        ...(lastRunId === undefined ? {} : { lastRunId }),
       })
       .pipe(
         Effect.catch((error) =>
@@ -704,6 +724,9 @@ const make = Effect.gen(function* () {
     let run: OrchestratorMcpThreadRun | undefined;
     let remainingItems = 0;
     let tailProbed = false;
+    // Personal build: the runs there and the message that started `runId`, for a later run's report.
+    let prompt: OrchestratorMcpThreadTimelineItem | undefined;
+    let runs: ReadonlyArray<OrchestratorMcpThreadRun> | undefined;
     while (true) {
       const read = yield* forwarding.readThread(scope, remote.environmentId, {
         threadId: remote.threadId,
@@ -716,6 +739,10 @@ const make = Effect.gen(function* () {
         afterPosition,
       });
       run ??= read.recentRuns.find((candidate) => candidate.runId === runId);
+      runs ??= read.recentRuns;
+      prompt =
+        read.items.findLast((item) => item.type === "user_message" && item.runId === runId) ??
+        prompt;
       reply =
         read.items.findLast(
           (item) => item.type === "assistant_message" && (runId === null || item.runId === runId),
@@ -743,6 +770,9 @@ const make = Effect.gen(function* () {
           );
           if (!tail.hasMore && tailReply !== undefined) {
             reply = tailReply;
+            prompt =
+              tail.items.findLast((item) => item.type === "user_message" && item.runId === runId) ??
+              prompt;
             break;
           }
         }
@@ -752,7 +782,8 @@ const make = Effect.gen(function* () {
     }
     reply = error ?? reply;
     const executedModel = run?.executedModel ?? undefined;
-    if (reply === undefined) return { text: undefined, executedModel };
+    const started = { runs: runs ?? [], prompt: prompt?.text ?? undefined, executedModel };
+    if (reply === undefined) return { ...started, text: undefined };
     let text = reply.text ?? "";
     let textOffset = reply.textTruncated ? (reply.nextTextOffset ?? null) : null;
     while (textOffset !== null) {
@@ -769,8 +800,8 @@ const make = Effect.gen(function* () {
       textOffset = part.textTruncated ? (part.nextTextOffset ?? null) : null;
     }
     return {
+      ...started,
       text: run === undefined ? text : withExecutedModelNote(text, run.model, run.executedModel),
-      executedModel,
     };
   });
 
@@ -866,7 +897,9 @@ const make = Effect.gen(function* () {
       const noDefect = Effect.sync(() => {
         defects = 0;
       });
-      return followOnce(parentThreadId, taskId, questions).pipe(
+      // Personal build: a finished task then reports each later run there until a stop reaches it.
+      const watch: Watch = { next: undefined, seen: undefined, idle: 0 };
+      return followOnce(parentThreadId, taskId, questions, watch).pipe(
         Effect.tap(noDefect),
         // `false` means it is still running there: follow again straight away.
         Effect.repeat({ while: (done) => !done }),
@@ -913,6 +946,30 @@ const make = Effect.gen(function* () {
     });
 
   /**
+   * The task here having its result, or once it has one, any change to it, after `sequence`.
+   * Personal build: a helper, so watching a finished task's thread there races it too.
+   */
+  const changedHere = (parentThreadId: ThreadId, taskId: NodeId, sequence: number) =>
+    threads
+      .streamStoredEventsFrom({
+        threadId: parentThreadId,
+        afterSequence: sequence,
+        eventType: "subagent.updated",
+      })
+      .pipe(
+        Stream.filter(
+          (stored) =>
+            stored.event.type === "subagent.updated" &&
+            stored.event.payload.id === taskId &&
+            stored.event.payload.result !== null,
+        ),
+        Stream.runHead,
+        Effect.flatMap((ended) =>
+          Option.isSome(ended) ? Effect.succeed({ endedHere: true } as const) : Effect.never,
+        ),
+      );
+
+  /**
    * One wait on the task's thread there; true once the task here is done.
    * A task completed here first (cancelled, or its parent stopped) is
    * stopped there, and done once that stop is recorded here.
@@ -921,6 +978,7 @@ const make = Effect.gen(function* () {
     parentThreadId: ThreadId,
     taskId: NodeId,
     questions: Set<RuntimeRequestId>,
+    watch: Watch,
   ) {
     const sequence = yield* threads.getThreadEventSequence(parentThreadId);
     const { thread, task } = yield* readTask(parentThreadId, taskId);
@@ -930,6 +988,7 @@ const make = Effect.gen(function* () {
       { threadId: parentThreadId, providerInstanceId: thread.providerInstanceId },
       remote,
     );
+    const endedHere = changedHere(parentThreadId, taskId, sequence);
     // Ended here, maybe while this follower backed off from an unreachable
     // machine or before a restart: it still has to be stopped there. So
     // does one its parent here was stopped after, for what followed there.
@@ -962,26 +1021,14 @@ const make = Effect.gen(function* () {
         );
         return yield* settled(parentThreadId, taskId);
       }
-      return true;
+      // Personal build: its thread there may run again, woken by its own background work.
+      if (remote.lastRunId === undefined || thread.deletedAt !== null) return true;
+      return yield* watchOnce(parentThreadId, task, remote, scope, watch, {
+        lastRunId: remote.lastRunId,
+        archived: thread.archivedAt !== null,
+        changedHere: endedHere,
+      });
     }
-    const endedHere = threads
-      .streamStoredEventsFrom({
-        threadId: parentThreadId,
-        afterSequence: sequence,
-        eventType: "subagent.updated",
-      })
-      .pipe(
-        Stream.filter(
-          (stored) =>
-            stored.event.type === "subagent.updated" &&
-            stored.event.payload.id === taskId &&
-            stored.event.payload.result !== null,
-        ),
-        Stream.runHead,
-        Effect.flatMap((ended) =>
-          Option.isSome(ended) ? Effect.succeed({ endedHere: true } as const) : Effect.never,
-        ),
-      );
     const pending = task.status === "pending";
     const waited = yield* forwarding
       .waitForThread(
@@ -1085,8 +1132,159 @@ const make = Effect.gen(function* () {
       "ran-out",
       undefined,
       result.executedModel,
+      // Personal build: later runs there report back from the newest one this result covers,
+      // unless another task here already watches that thread.
+      (yield* watchedThere(parentThreadId, taskId, remote))
+        ? undefined
+        : (waited.resultRun?.runId ?? waited.runId),
     );
-    return yield* settled(parentThreadId, taskId);
+    // The next look watches for later runs, or sends a stop that landed meanwhile.
+    return false;
+  });
+
+  /** Personal build: the parent's other tasks on the same thread there. */
+  const tasksThere = (
+    parentThreadId: ThreadId,
+    taskId: NodeId,
+    remote: OrchestrationV2RemoteTaskChild,
+  ) =>
+    threads
+      .getThreadRecords(parentThreadId, ["subagents"])
+      .pipe(
+        Effect.map(({ subagents }) =>
+          subagents.filter(
+            (other) =>
+              other.id !== taskId &&
+              other.remoteChild?.environmentId === remote.environmentId &&
+              other.remoteChild.threadId === remote.threadId,
+          ),
+        ),
+      );
+
+  /** Personal build: whether another task here watches the same thread there for later runs. */
+  const watchedThere = (
+    parentThreadId: ThreadId,
+    taskId: NodeId,
+    remote: OrchestrationV2RemoteTaskChild,
+  ) =>
+    tasksThere(parentThreadId, taskId, remote).pipe(
+      Effect.map((others) => others.some((other) => other.remoteChild?.lastRunId !== undefined)),
+    );
+
+  /**
+   * Personal build: one step of watching a finished task's thread there for a later run: wait a
+   * while and look for one, or wait on the one found until that thread settles. A later run
+   * whose reply the thread settles with is reported as a follow-up task, which takes over
+   * watching; one that leaves nothing new to report (a monitor's wake) is passed over.
+   */
+  const watchOnce = Effect.fn("RemoteDelegation.watchOnce")(function* (
+    parentThreadId: ThreadId,
+    task: OrchestrationV2Subagent,
+    remote: OrchestrationV2RemoteTaskChild,
+    scope: ThreadScope,
+    watch: Watch,
+    here: {
+      readonly lastRunId: RunId;
+      readonly archived: boolean;
+      readonly changedHere: ReturnType<typeof changedHere>;
+    },
+  ) {
+    if (watch.next === undefined) {
+      const changed = yield* watchPause(watch.idle).pipe(
+        Effect.as(false),
+        Effect.raceFirst(here.changedHere.pipe(Effect.as(true))),
+      );
+      watch.idle += 1;
+      // An archived parent is not woken, so nothing is asked of the other machine for it.
+      if (changed || here.archived) return false;
+      const read = yield* forwarding.readThread(scope, remote.environmentId, {
+        threadId: remote.threadId,
+        limit: 1,
+        runLimit: 50,
+      });
+      const after = watch.seen ?? ordinalAfter(read.recentRuns, here.lastRunId);
+      const next = read.recentRuns
+        .filter((run) => run.ordinal > after && run.status !== "queued")
+        .toSorted((left, right) => left.ordinal - right.ordinal)[0];
+      if (next === undefined) {
+        watch.seen = after;
+        return false;
+      }
+      watch.next = { runId: next.runId, after };
+      watch.idle = 0;
+    }
+    const { runId, after } = watch.next;
+    const waited = yield* forwarding
+      .waitForThread(scope, remote.environmentId, {
+        threadId: remote.threadId,
+        runId,
+        timeoutMs: FOLLOW_WAIT_MS,
+        untilDelegatedWorkSettled: true,
+      })
+      .pipe(Effect.raceFirst(here.changedHere));
+    if ("endedHere" in waited || waited.timedOut || !isTerminal(waited.status)) return false;
+    watch.next = undefined;
+    const resultRun = waited.resultRun ?? { runId: waited.runId ?? runId, status: waited.status };
+    const read = yield* lastReply(scope, remote, resultRun.runId, resultRun.status === "failed");
+    const reported = read.runs.find((run) => run.runId === resultRun.runId);
+    // The thread settled with a reply already reported, or older: nothing new until a later run.
+    if (reported === undefined || reported.ordinal <= after) {
+      watch.seen = Math.max(
+        after,
+        read.runs.find((run) => run.runId === (waited.runId ?? runId))?.ordinal ?? after,
+      );
+      return false;
+    }
+    // A run a send from here started is that send's own task, which reports it.
+    const owned = yield* tasksThere(parentThreadId, task.id, remote).pipe(
+      Effect.map((others) =>
+        others.some(
+          (other) =>
+            other.remoteChild?.runId === resultRun.runId || other.remoteChild?.runId === runId,
+        ),
+      ),
+    );
+    if (owned) {
+      watch.seen = Math.max(after, reported.ordinal);
+      return false;
+    }
+    const recorded = yield* threads
+      .dispatch({
+        type: "delegated_task.remote.followup",
+        // One report per run there, however often it is sent.
+        commandId: CommandId.make(
+          `command:remote-task-followup:${parentThreadId}:${remote.threadId}:${resultRun.runId}`,
+        ),
+        parentThreadId,
+        taskId: task.id,
+        runId: resultRun.runId,
+        prompt: read.prompt ?? `A later run in ${remote.label}.`,
+        status: terminalStatus(resultRun.status),
+        result: read.text ?? noReply,
+      })
+      .pipe(
+        // A stop that took this task off watching meanwhile reports nothing.
+        Effect.catch((error) =>
+          readTask(parentThreadId, task.id).pipe(
+            Effect.flatMap(({ task: current }) =>
+              current?.remoteChild?.lastRunId === undefined ||
+              current.remoteChild.stoppedThere === false
+                ? Effect.undefined
+                : Effect.fail(error),
+            ),
+          ),
+        ),
+      );
+    const followup = recorded?.storedEvents.find(
+      (stored) =>
+        stored.event.type === "subagent.updated" &&
+        stored.event.payload.id !== task.id &&
+        stored.event.payload.remoteChild?.threadId === remote.threadId,
+    );
+    if (followup?.event.type === "subagent.updated") {
+      yield* followOne(parentThreadId, followup.event.payload.id).pipe(Effect.forkIn(followers));
+    }
+    return false;
   });
 
   /**
@@ -1156,17 +1354,44 @@ const make = Effect.gen(function* () {
         input.clientRequestId ?? (yield* random.uuidV4())
       }`;
       if (task.result !== null) {
+        // Personal build: following its thread there for later runs ends too, whichever of its
+        // tasks watches.
+        const watcher =
+          remote.lastRunId !== undefined
+            ? task
+            : yield* tasksThere(task.threadId, task.id, remote).pipe(
+                Effect.map((others) =>
+                  others.find((other) => other.remoteChild?.lastRunId !== undefined),
+                ),
+                Effect.orElseSucceed(() => undefined),
+              );
         // Best effort: the result stands whether or not the stop gets there.
         yield* stopThere(there, remote, key, reason).pipe(
           Effect.andThen(
-            complete(
-              task.threadId,
-              task.id,
-              terminalStatus(task.status),
-              task.result,
-              "stopped",
-              remote.stopCount,
+            Effect.forEach(
+              watcher === undefined || watcher.id === task.id ? [task] : [task, watcher],
+              (ended) =>
+                complete(
+                  ended.threadId,
+                  ended.id,
+                  terminalStatus(ended.status),
+                  ended.result ?? "",
+                  "stopped",
+                  ended.remoteChild?.stopCount,
+                ),
+              { discard: true },
             ),
+          ),
+          // Not stopped there yet: the watcher's follower owes the stop and keeps sending it.
+          Effect.catch((error) =>
+            watcher === undefined
+              ? Effect.fail(error)
+              : threads.dispatch({
+                  type: "delegated_task.remote.stop",
+                  commandId: CommandId.make(`command:remote-task-stop:${key}:${watcher.id}`),
+                  parentThreadId: watcher.threadId,
+                  taskId: watcher.id,
+                }),
           ),
           Effect.ignoreCause({ log: true }),
         );
@@ -1289,6 +1514,24 @@ const failOnDefect = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
       Effect.andThen(Effect.fail(new Cause.UnknownError(defect, "A follower hit a defect."))),
     ),
   );
+
+/** Personal build: where a finished task's follower is in watching its thread there for later runs. */
+interface Watch {
+  /** The later run found there, waited on until the thread settles, and the ordinal before it. */
+  next: { readonly runId: RunId; readonly after: number } | undefined;
+  /** The ordinal up to which runs there have nothing new to report; unset, `lastRunId`'s. */
+  seen: number | undefined;
+  /** Looks since a run was last found there, which space out the next one. */
+  idle: number;
+}
+
+/**
+ * The ordinal of `runId` among a thread's latest runs. A run older than all of them is
+ * before every one listed; one missing from a shorter list is gone, so none listed is newer.
+ */
+const ordinalAfter = (runs: ReadonlyArray<OrchestratorMcpThreadRun>, runId: RunId) =>
+  runs.find((run) => run.runId === runId)?.ordinal ??
+  (runs.length >= 50 ? 0 : Math.max(0, ...runs.map((run) => run.ordinal)));
 
 const isTerminal = (status: string) =>
   status === "completed" ||
