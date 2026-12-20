@@ -448,6 +448,9 @@ function Sidebar({
             // Personal build: a collapsed sidebar parks flush against the app rail, where a
             // sub-pixel sliver of its edge showed as a line; hide it once the slide ends.
             "group-data-[collapsible=offcanvas]:invisible [[data-sidebar-drag-state]_&]:visible!",
+            // Dragged shut, it parks there mid-drag: opacity drops it in the same frame (a
+            // visibility change would let its lines linger through their own transitions).
+            "[[data-sidebar-drag-state=collapsed]_&]:opacity-0",
             side === "left"
               ? "left-(--app-rail-width,0px) group-data-[collapsible=offcanvas]:left-[calc(var(--app-rail-width,0px)-var(--sidebar-width))]"
               : "right-0 group-data-[collapsible=offcanvas]:right-[calc(var(--sidebar-width)*-1)]",
@@ -701,10 +704,16 @@ function SidebarRail({
           delete wrapper.dataset.sidebarDragState;
           sidebarContainer.style.removeProperty("left");
         }
-        widthTargets.forEach((element) => {
-          element.style.removeProperty("width");
-          element.style.removeProperty("transition-duration");
-        });
+        const releaseTransitions = () =>
+          widthTargets.forEach((element) => element.style.removeProperty("transition-duration"));
+        widthTargets.forEach((element) => element.style.removeProperty("width"));
+        // Dragged shut, the list hides at once: a timed visibility change would show it,
+        // parked on the chat's edge, until the transition ended.
+        if (collapsePending) {
+          requestAnimationFrame(() => requestAnimationFrame(releaseTransitions));
+        } else {
+          releaseTransitions();
+        }
       },
     };
   });
@@ -745,7 +754,8 @@ function SidebarRail({
         /* A collapsed offcanvas rail overlaps the native scrollbar on Windows and Linux.
            Personal build: its line matches the side panel's resize line. */
         "-translate-x-1/2 group-data-[side=left]:-right-4 absolute inset-y-0 group-data-[variant=inset]:inset-y-2 z-20 hidden w-4 after:absolute after:inset-y-0 after:left-1/2 after:w-px after:transition-colors after:duration-150 hover:after:bg-border focus-visible:after:bg-primary/60 active:after:bg-primary/60 group-data-[side=right]:left-0 sm:flex [[data-collapsible=offcanvas][data-state=collapsed]_&]:pointer-events-none",
-        "[[data-panel-animations=true]_&]:transition-all [[data-panel-animations=true]_&]:[transition-duration:var(--panel-animation-duration)] [[data-panel-animations=true]_&]:ease-out",
+        // Not visibility: the rail hides with the list instead of lingering on the chat's edge.
+        "[[data-panel-animations=true]_&]:transition-[translate,transform,left,right,background-color] [[data-panel-animations=true]_&]:[transition-duration:var(--panel-animation-duration)] [[data-panel-animations=true]_&]:ease-out",
         "touch-none",
         canResize
           ? "cursor-col-resize"
@@ -810,6 +820,8 @@ function SidebarInset({ className, ...props }: React.ComponentProps<"main">) {
         "peer-data-[variant=inset]:m-2 peer-data-[variant=inset]:ms-0 peer-data-[variant=inset]:h-[calc(100dvh-1rem-var(--app-topbar-height,0px))] peer-data-[variant=inset]:overflow-hidden peer-data-[variant=inset]:rounded-xl peer-data-[variant=inset]:bg-clip-padding peer-data-[variant=inset]:border peer-data-[variant=inset]:border-border/60 peer-data-[variant=inset]:peer-data-[state=expanded]:rounded-s-none",
         // Personal build: mid-drag, the panel already wears the corners of the state it will settle in.
         "[[data-sidebar-drag-state=collapsed]_&]:rounded-s-xl! [[data-sidebar-drag-state=expanded]_&]:rounded-s-none!",
+        // Closing, the list slides along this edge until the end: the corners round only then.
+        "[[data-panel-animations=true]_&]:transition-[border-radius] [[data-panel-animations=true]_&]:duration-0 [[data-panel-animations=true]_&]:delay-(--panel-animation-duration) peer-data-[state=expanded]:delay-0! [[data-sidebar-drag-state]_&]:delay-0!",
         className,
       )}
       data-slot="sidebar-inset"
