@@ -3313,8 +3313,14 @@ html[data-theme-backdrop] {
     border-color: var(--panel-line);
   }
 }
+/* Mid-drag, the chat's edge follows the state the drag will settle in, like its corners. */
 html[data-theme-backdrop]
+  [data-slot="sidebar-wrapper"]:not([data-sidebar-drag-state="collapsed"])
   [data-slot="sidebar"][data-variant="inset"][data-state="expanded"]
+  ~ [data-slot="sidebar-inset"],
+html[data-theme-backdrop]
+  [data-sidebar-drag-state="expanded"]
+  [data-slot="sidebar"][data-variant="inset"]
   ~ [data-slot="sidebar-inset"] {
   border-inline-start-color: transparent;
 }
