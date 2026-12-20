@@ -9,10 +9,8 @@ import {
 } from "../SidebarStageBackdrop";
 import { Badge } from "../ui/badge";
 import { SidebarFooter, SidebarMenu, SidebarTrigger } from "../ui/sidebar";
-import { SidebarHostPressureWarning } from "./SidebarHostPressureWarning";
 import { SidebarProviderUpdatePill } from "./SidebarProviderUpdatePill";
 import { SidebarThreadUndoNotice } from "./SidebarThreadUndoNotice";
-import { SidebarUpdateArchitectureWarning } from "./SidebarUpdatePill";
 
 // Personal build: replaces upstream's SidebarChrome header and footer. The app name, history
 // buttons, and page links live in the top bar and app rail, so every page sidebar is titled
@@ -71,9 +69,7 @@ export const PageSidebarFooter = memo(function PageSidebarFooter() {
         <SidebarThreadUndoNotice />
       </SidebarMenu>
       <div className="-mb-1 flex flex-col gap-2 empty:hidden">
-        <SidebarHostPressureWarning />
         <SidebarProviderUpdatePill />
-        <SidebarUpdateArchitectureWarning />
       </div>
     </SidebarFooter>
   );
