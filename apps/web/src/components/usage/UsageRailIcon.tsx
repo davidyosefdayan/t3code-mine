@@ -1,8 +1,9 @@
 /**
- * Personal build: each provider's weekly limit left, for the rail's Usage hover
+ * Personal build: each provider's weekly limit left (else its 5-hour one), for the rail's Usage hover
  * card, the top bar's usage chip and the Usage page's sidebar.
  */
 import { collectLimitAccounts, collectLimitPools } from "@t3tools/shared/usageLimits";
+import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { formatResetsIn } from "@t3tools/shared/usageLimitsCopy";
 import { T, useGT, useMessages } from "gt-react";
 
@@ -62,14 +63,13 @@ function UsageRailTooltipRow({ ring }: { readonly ring: RailRing }) {
   const { pace } = ring;
   const [barRef, paceMark] = usePaceMark(ring.timeLeftPercent);
   const resetsIn = ring.nextReset ? formatResetsIn(ring.nextReset, ring.now, m) : null;
+  // Whether it lasts until the reset is the question; the pace icon keeps upstream's detail.
   const paceText =
-    pace === "ahead"
-      ? gt`Using it faster than the week`
-      : pace === "under"
-        ? gt`Room to spare`
-        : pace === "on"
-          ? gt`On pace`
-          : null;
+    ring.runsOutInMs !== null
+      ? gt`At this pace, runs out in ${{ duration: formatDuration(ring.runsOutInMs, m) }}`
+      : pace !== null
+        ? gt`Enough to last until the reset`
+        : null;
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-center justify-between gap-3">

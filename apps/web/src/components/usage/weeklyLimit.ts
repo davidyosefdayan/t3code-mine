@@ -39,8 +39,11 @@ export interface WeeklyTarget {
   readonly resetsAtMs: number;
 }
 
-export function weeklyTargetOf(pool: LimitPool): WeeklyTarget | null {
-  const weekly = pool.windows.filter((window) => window.kind === "weekly");
+export function weeklyTargetOf(
+  pool: LimitPool,
+  kind: LimitPoolWindow["kind"] = "weekly",
+): WeeklyTarget | null {
+  const weekly = pool.windows.filter((window) => window.kind === kind);
   const window = weekly.find((candidate) => MAIN_WEEKLY_IDS.has(candidate.id)) ?? weekly[0];
   if (!window) return null;
   let startMs = Number.POSITIVE_INFINITY;
@@ -73,12 +76,24 @@ export interface RailRing {
   /** The account window that resets next; the pooled window has no clock of its own. */
   readonly nextReset: ServerProviderUsageWindow | null;
   readonly now: number;
+  /** When the limit runs out at the pace so far, if that comes before it resets. */
+  readonly runsOutInMs: number | null;
 }
+
+/** Accounts without a weekly limit (only a 5-hour one, say) show the one they have. */
+const RING_KINDS = ["weekly", "session", "monthly"] as const;
 
 /** A provider's weekly limit as the top bar, rail and Usage sidebar summarize it. */
 export function railRingOf(pool: LimitPool, now: number): RailRing | null {
-  const target = weeklyTargetOf(pool);
+  const target = RING_KINDS.reduce<WeeklyTarget | null>(
+    (found, kind) => found ?? weeklyTargetOf(pool, kind),
+    null,
+  );
   if (!target) return null;
+  const used = 100 - target.window.remainingPercent;
+  const elapsedMs = now - target.startMs;
+  const runsOutInMs =
+    used > 0 && elapsedMs > 0 ? (target.window.remainingPercent / used) * elapsedMs : null;
   const timeLeft = (target.resetsAtMs - now) / (target.resetsAtMs - target.startMs);
   return {
     driver: pool.driver,
@@ -88,6 +103,7 @@ export function railRingOf(pool: LimitPool, now: number): RailRing | null {
     timeLeftPercent: Math.round(Math.max(0, Math.min(1, timeLeft)) * 100),
     nextReset: target.window.resets[0]?.member.window ?? null,
     now,
+    runsOutInMs: runsOutInMs !== null && now + runsOutInMs < target.resetsAtMs ? runsOutInMs : null,
   };
 }
 
