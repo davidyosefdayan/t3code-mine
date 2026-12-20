@@ -448,7 +448,7 @@ function Sidebar({
             // Personal build: a collapsed sidebar parks flush against the app rail, where a
             // sub-pixel sliver of its edge showed as a line; hide it once the slide ends.
             // A drag shows it from the first pixel, cut to the drag's width (see SidebarRestoreEdge).
-            "group-data-[collapsible=offcanvas]:invisible [[data-sidebar-drag-state]_&]:visible! [[data-sidebar-drag-state=collapsed]_&]:overflow-hidden",
+            "group-data-[collapsible=offcanvas]:invisible [[data-sidebar-drag-state]_&]:visible! [[data-sidebar-restoring]_&]:overflow-hidden",
             side === "left"
               ? "left-(--app-rail-width,0px) group-data-[collapsible=offcanvas]:left-[calc(var(--app-rail-width,0px)-var(--sidebar-width))]"
               : "right-0 group-data-[collapsible=offcanvas]:right-[calc(var(--sidebar-width)*-1)]",
@@ -548,31 +548,30 @@ function SidebarRestoreEdge({
     const inner = container?.querySelector<HTMLElement>('[data-slot="sidebar-inner"]');
     if (!wrapper || !container || !gap || !inner) return null;
     let restorePending = false;
-    // Until the drag will open it, the list keeps its full shape and the container cuts it to the
-    // pointer: squeezed narrower than its corners, its border drew a line past the chat's corners.
+    // The list pushes the chat aside from the first pixel, as an open list does, so nothing
+    // overlaps. It keeps its full shape and the container cuts it to the pointer: squeezed
+    // narrower than its corners, its border drew a line past the chat's corners.
     inner.style.minWidth = `${options.minWidth}px`;
-    container.style.left = "var(--app-rail-width, 0px)";
-    container.style.width = "0px";
-    container.style.transitionDuration = "0ms";
+    wrapper.dataset.sidebarRestoring = "";
     wrapper.dataset.sidebarDragState = "collapsed";
+    const setWidth = (value: number) => {
+      container.style.left = "var(--app-rail-width, 0px)";
+      for (const element of [container, gap]) {
+        element.style.width = `${value}px`;
+        element.style.transitionDuration = "0ms";
+      }
+    };
+    setWidth(0);
     return {
       width: 0,
       edge: "right",
       bounds: { min: 0, max: options.maxWidth },
       cancelOnInterrupt: true,
       resize(nextWidth) {
-        const shouldRestore = nextWidth >= 48;
-        if (shouldRestore !== restorePending) {
-          restorePending = shouldRestore;
-          wrapper.dataset.sidebarDragState = restorePending ? "expanded" : "collapsed";
-        }
+        restorePending = nextWidth >= 48;
+        wrapper.dataset.sidebarDragState = nextWidth > 0 ? "expanded" : "collapsed";
         const width = clampSidebarWidth(nextWidth, options);
-        // It grows from the rail's edge the whole way: jumping out from behind the rail at the
-        // threshold left the panel's fixed photo unrepainted over the jump in the desktop app.
-        container.style.left = "var(--app-rail-width, 0px)";
-        container.style.width = `${restorePending ? width : Math.max(0, nextWidth)}px`;
-        gap.style.width = `${restorePending ? width : 0}px`;
-        for (const element of [container, gap]) element.style.transitionDuration = "0ms";
+        setWidth(restorePending ? width : Math.max(0, nextWidth));
         return width;
       },
       finish(width, moved) {
@@ -583,12 +582,17 @@ function SidebarRestoreEdge({
       },
       cleanup() {
         delete wrapper.dataset.sidebarDragState;
+        delete wrapper.dataset.sidebarRestoring;
         container.style.removeProperty("left");
         inner.style.removeProperty("min-width");
-        for (const element of [container, gap]) {
-          element.style.removeProperty("width");
-          element.style.removeProperty("transition-duration");
-        }
+        for (const element of [container, gap]) element.style.removeProperty("width");
+        // A drag let go short of opening snaps shut; the slide-closed animation read as a glitch.
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => {
+            for (const element of [container, gap])
+              element.style.removeProperty("transition-duration");
+          }),
+        );
       },
     };
   });
