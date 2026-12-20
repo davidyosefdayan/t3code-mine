@@ -3233,7 +3233,7 @@ html[data-theme-backdrop]
   ) {
   background:
     linear-gradient(var(--theme-backdrop-tint), var(--theme-backdrop-tint)),
-    var(--theme-background-image) center / cover no-repeat fixed;
+    var(--theme-frame-photo, var(--theme-background-image)) center / cover no-repeat fixed;
 }
 /* Panel opacity and blur (Settings → Appearance) let the frame's photo through. The thread
    list is always more see-through than the chat (82% of its opacity), so the rail, the list
@@ -3266,7 +3266,7 @@ html[data-theme-backdrop] [data-variant="inset"] [data-slot="sidebar-inner"] {
 html[data-theme-backdrop] [data-panel-sheet] {
   background:
     linear-gradient(var(--theme-backdrop-tint), var(--theme-backdrop-tint)),
-    var(--theme-background-image) center / cover no-repeat fixed !important;
+    var(--theme-frame-photo, var(--theme-background-image)) center / cover no-repeat fixed !important;
   isolation: isolate;
   will-change: auto;
   /* Same box and border as the main panel, so the edges line up. The photo stays inside the

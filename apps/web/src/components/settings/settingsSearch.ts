@@ -395,21 +395,21 @@ const SETTINGS_SEARCH_ITEMS = [
   {
     // Personal build.
     id: "setting-panel-opacity",
-    title: "Panel opacity",
+    title: msg("Panel opacity"),
     to: "/settings/appearance",
     searchTerms: ["transparency transparent see-through photo background thread list chat"],
   },
   {
     // Personal build.
     id: "setting-panel-blur",
-    title: "Panel blur",
+    title: msg("Photo blur"),
     to: "/settings/appearance",
     searchTerms: ["blur frosted photo background thread list chat"],
   },
   {
     // Personal build.
     id: "setting-frame-tint",
-    title: msg("Frame tint"),
+    title: msg("Photo tint"),
     to: "/settings/appearance",
     searchTerms: ["rail top bar tint color readability photo background"],
   },

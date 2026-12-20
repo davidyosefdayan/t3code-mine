@@ -7,12 +7,13 @@ import {
 } from "./themePalette";
 
 /**
- * Personal build: panels paint a pre-blurred, clamped photo (`--theme-panel-photo`), since live
- * backdrop-filters made Chromium on macOS drop whole panels. Every photo theme's frost is drawn
- * ahead in idle time, so a theme switch swaps photo and frost in the same frame.
+ * Personal build: panels paint a pre-blurred, clamped photo (`--theme-panel-photo`): live
+ * backdrop-filters made Chromium on macOS drop whole panels. Blur covers the whole photo, so the
+ * frame gets an untinted blurred copy (`--theme-frame-photo`). Frosts are drawn ahead when idle.
  */
 const PHOTO_VARIABLE = "--theme-background-image";
 const PANEL_PHOTO_VARIABLE = "--theme-panel-photo";
+const FRAME_PHOTO_VARIABLE = "--theme-frame-photo";
 // The panel's blur is a fraction of the window, so it is redrawn once the window size settles.
 const RESIZE_SETTLE_MS = 250;
 const SETTINGS_SETTLE_MS = 60;
@@ -31,6 +32,8 @@ interface Look {
 
 interface Frost {
   readonly url: string;
+  /** The blurred photo without the panels' tint and clamp; null when nothing is blurred. */
+  readonly frameUrl: string | null;
   readonly coverScale: number;
   // Held so the decoded frost stays in the image cache and paints in the frame it is set.
   readonly image: HTMLImageElement;
@@ -44,6 +47,7 @@ interface Drawn {
 
 let drawn: Drawn | null = null;
 let objectUrl: string | null = null;
+let frameObjectUrl: string | null = null;
 let generation = 0;
 let prepareGeneration = 0;
 // Bumped when the cache is cleared, so a frost drawn for the old window size is not kept.
@@ -59,7 +63,12 @@ function cacheKey(photo: string, look: string): string {
 }
 
 function isShown(url: string): boolean {
-  return url === objectUrl;
+  return url === objectUrl || url === frameObjectUrl;
+}
+
+function revoke(entry: Frost): void {
+  if (!isShown(entry.url)) URL.revokeObjectURL(entry.url);
+  if (entry.frameUrl !== null && !isShown(entry.frameUrl)) URL.revokeObjectURL(entry.frameUrl);
 }
 
 function remember(key: string, entry: Frost) {
@@ -68,15 +77,13 @@ function remember(key: string, entry: Frost) {
   for (const [oldKey, old] of cache) {
     if (cache.size <= CACHE_SIZE) break;
     cache.delete(oldKey);
-    if (!isShown(old.url)) URL.revokeObjectURL(old.url);
+    revoke(old);
   }
 }
 
 function clearCache(): void {
   cacheEpoch++;
-  for (const entry of cache.values()) {
-    if (!isShown(entry.url)) URL.revokeObjectURL(entry.url);
-  }
+  for (const entry of cache.values()) revoke(entry);
   cache.clear();
 }
 
@@ -86,13 +93,31 @@ function photoUrl(root: HTMLElement): string | null {
   return /^url\("(.*)"\)$/s.exec(value)?.[1] ?? null;
 }
 
-function setPanelPhoto(url: string | null): void {
+function setVariable(name: string, url: string | null): void {
   const root = document.documentElement;
-  if (url === null) root.style.removeProperty(PANEL_PHOTO_VARIABLE);
-  else root.style.setProperty(PANEL_PHOTO_VARIABLE, `url("${url}")`);
-  const cached = [...cache.values()].some((entry) => entry.url === objectUrl);
-  if (objectUrl !== null && objectUrl !== url && !cached) URL.revokeObjectURL(objectUrl);
+  if (url === null) root.style.removeProperty(name);
+  else root.style.setProperty(name, `url("${url}")`);
+}
+
+function setPanelPhoto(frost: Pick<Frost, "url" | "frameUrl"> | null): void {
+  const url = frost?.url ?? null;
+  const frameUrl = frost?.frameUrl ?? null;
+  setVariable(PANEL_PHOTO_VARIABLE, url);
+  setVariable(FRAME_PHOTO_VARIABLE, frameUrl);
+  const cachedUrls = new Set([...cache.values()].flatMap((entry) => [entry.url, entry.frameUrl]));
+  for (const previous of [objectUrl, frameObjectUrl]) {
+    if (previous !== null && previous !== url && previous !== frameUrl && !cachedUrls.has(previous))
+      URL.revokeObjectURL(previous);
+  }
   objectUrl = url;
+  frameObjectUrl = frameUrl;
+}
+
+async function blobUrl(element: HTMLCanvasElement): Promise<string | null> {
+  const blob = await new Promise<Blob | null>((resolve) =>
+    element.toBlob(resolve, "image/jpeg", 0.92),
+  );
+  return blob === null ? null : URL.createObjectURL(blob);
 }
 
 function computedColor(value: string): string {
@@ -159,7 +184,8 @@ async function drawPanelPhoto(url: string, look: Look): Promise<Frost | null> {
 
   const base = canvas(width + pad * 2, height + pad * 2);
   const output = canvas(width, height);
-  if (base.context === null || output.context === null) return null;
+  const frameOutput = canvas(width, height);
+  if (base.context === null || output.context === null || frameOutput.context === null) return null;
   const draw = base.context;
   draw.imageSmoothingQuality = "high";
   draw.drawImage(image, pad, pad, width, height);
@@ -175,25 +201,38 @@ async function drawPanelPhoto(url: string, look: Look): Promise<Frost | null> {
     draw.drawImage(image, 0, bottom, 1, 1, 0, pad + height, pad, pad);
     draw.drawImage(image, right, bottom, 1, 1, pad + width, pad + height, pad, pad);
   }
+  // The frame's copy is blurred before the tint goes on; the frame paints its own tint.
+  let frameUrl: string | null = null;
+  if (look.blur > 0) {
+    frameOutput.context.filter = `blur(${blur}px)`;
+    frameOutput.context.drawImage(base.element, -pad, -pad);
+    frameUrl = await blobUrl(frameOutput.element);
+  }
   draw.fillStyle = look.tint;
   draw.fillRect(0, 0, width + pad * 2, height + pad * 2);
 
   output.context.filter = `blur(${blur}px) ${look.clamp}`;
   output.context.drawImage(base.element, -pad, -pad);
-  const blob = await new Promise<Blob | null>((resolve) =>
-    output.element.toBlob(resolve, "image/jpeg", 0.92),
-  );
-  if (blob === null) return null;
-  const frostUrl = URL.createObjectURL(blob);
+  const frostUrl = await blobUrl(output.element);
+  if (frostUrl === null) {
+    if (frameUrl !== null) URL.revokeObjectURL(frameUrl);
+    return null;
+  }
   const frost = new Image();
   frost.src = frostUrl;
   try {
     await frost.decode();
+    if (frameUrl !== null) {
+      const framePhoto = new Image();
+      framePhoto.src = frameUrl;
+      await framePhoto.decode();
+    }
   } catch (cause) {
     URL.revokeObjectURL(frostUrl);
+    if (frameUrl !== null) URL.revokeObjectURL(frameUrl);
     throw cause;
   }
-  return { url: frostUrl, coverScale: scale, image: frost };
+  return { url: frostUrl, frameUrl, coverScale: scale, image: frost };
 }
 
 /** Shows a drawn frost at once. False when it still has to be drawn. */
@@ -202,7 +241,7 @@ function showCached(photo: string, key: string): boolean {
   if (!hit) return false;
   generation++;
   drawn = { photo, look: key, coverScale: hit.coverScale };
-  setPanelPhoto(hit.url);
+  setPanelPhoto(hit);
   return true;
 }
 
@@ -230,11 +269,11 @@ function refresh(force = false): void {
       if (result === null) return;
       if (epoch === cacheEpoch) remember(cacheKey(photo, key), result);
       if (current !== generation) {
-        if (epoch !== cacheEpoch) URL.revokeObjectURL(result.url);
+        if (epoch !== cacheEpoch) revoke(result);
         return;
       }
       drawn = { photo, look: key, coverScale: result.coverScale };
-      setPanelPhoto(result.url);
+      setPanelPhoto(result);
     },
     () => {
       if (current === generation) drawn = null;
@@ -268,7 +307,7 @@ async function prepareFrosts(): Promise<void> {
     const frost = await drawPanelPhoto(photo, look).catch(() => null);
     if (frost) {
       if (epoch === cacheEpoch) remember(key, frost);
-      else URL.revokeObjectURL(frost.url);
+      else revoke(frost);
     }
     if (current !== prepareGeneration) return;
   }
