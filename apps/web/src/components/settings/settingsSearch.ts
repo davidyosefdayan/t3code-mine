@@ -402,7 +402,7 @@ const SETTINGS_SEARCH_ITEMS = [
   {
     // Personal build.
     id: "setting-panel-blur",
-    title: msg("Photo blur"),
+    title: msg("Panel blur"),
     to: "/settings/appearance",
     searchTerms: ["blur frosted photo background thread list chat"],
   },

@@ -235,8 +235,8 @@ export function AppearanceSettingsPanel() {
           }
         />
 
-        {/* Personal build: photo themes only. Tint and blur change the photo everywhere;
-            panel opacity sets how much of it shows through the chat and list. */}
+        {/* Personal build: photo themes only. Tint colors the whole photo; blur and opacity
+            set how it shows through the chat and list. */}
         {photoTheme ? (
           <>
             <SettingsRow
@@ -288,56 +288,6 @@ export function AppearanceSettingsPanel() {
               }
             />
             <SettingsRow
-              {...searchableSetting("setting-panel-blur")}
-              description={gt`How soft the photo is, everywhere it shows.`}
-              resetAction={
-                settings.panelBlur !== DEFAULT_UNIFIED_SETTINGS.panelBlur ? (
-                  <SettingResetButton
-                    ariaLabel={gt`Reset photo blur to default`}
-                    onClick={() =>
-                      updateSettings({ panelBlur: DEFAULT_UNIFIED_SETTINGS.panelBlur })
-                    }
-                  />
-                ) : null
-              }
-              control={
-                <div className="flex w-full items-center gap-3 sm:w-52">
-                  <output
-                    className="min-w-12 rounded-md bg-muted px-2 py-1 text-center font-mono text-xs font-medium tabular-nums text-foreground"
-                    htmlFor="panel-blur"
-                  >
-                    {settings.panelBlur}px
-                  </output>
-                  <input
-                    aria-label={gt`Photo blur`}
-                    className="settings-slider min-w-0 flex-1"
-                    id="panel-blur"
-                    max={MAX_PANEL_BLUR}
-                    min={MIN_PANEL_BLUR}
-                    onChange={(event) => {
-                      const panelBlur = Number(event.currentTarget.value);
-                      if (
-                        Number.isInteger(panelBlur) &&
-                        panelBlur >= MIN_PANEL_BLUR &&
-                        panelBlur <= MAX_PANEL_BLUR
-                      ) {
-                        updateSettings({ panelBlur });
-                      }
-                    }}
-                    step={2}
-                    style={
-                      {
-                        "--settings-slider-progress": `${(settings.panelBlur / MAX_PANEL_BLUR) * 100}%`,
-                        "--settings-slider-fill-offset": `${0.5 - settings.panelBlur / MAX_PANEL_BLUR}rem`,
-                      } as CSSProperties
-                    }
-                    type="range"
-                    value={settings.panelBlur}
-                  />
-                </div>
-              }
-            />
-            <SettingsRow
               {...searchableSetting("setting-panel-opacity")}
               description={gt`Lower this to see the photo through the chat. The thread list always shows a little more.`}
               resetAction={
@@ -383,6 +333,56 @@ export function AppearanceSettingsPanel() {
                     }
                     type="range"
                     value={settings.panelOpacity}
+                  />
+                </div>
+              }
+            />
+            <SettingsRow
+              {...searchableSetting("setting-panel-blur")}
+              description={gt`How soft the photo is behind the chat and thread list.`}
+              resetAction={
+                settings.panelBlur !== DEFAULT_UNIFIED_SETTINGS.panelBlur ? (
+                  <SettingResetButton
+                    ariaLabel={gt`Reset panel blur to default`}
+                    onClick={() =>
+                      updateSettings({ panelBlur: DEFAULT_UNIFIED_SETTINGS.panelBlur })
+                    }
+                  />
+                ) : null
+              }
+              control={
+                <div className="flex w-full items-center gap-3 sm:w-52">
+                  <output
+                    className="min-w-12 rounded-md bg-muted px-2 py-1 text-center font-mono text-xs font-medium tabular-nums text-foreground"
+                    htmlFor="panel-blur"
+                  >
+                    {settings.panelBlur}px
+                  </output>
+                  <input
+                    aria-label={gt`Panel blur`}
+                    className="settings-slider min-w-0 flex-1"
+                    id="panel-blur"
+                    max={MAX_PANEL_BLUR}
+                    min={MIN_PANEL_BLUR}
+                    onChange={(event) => {
+                      const panelBlur = Number(event.currentTarget.value);
+                      if (
+                        Number.isInteger(panelBlur) &&
+                        panelBlur >= MIN_PANEL_BLUR &&
+                        panelBlur <= MAX_PANEL_BLUR
+                      ) {
+                        updateSettings({ panelBlur });
+                      }
+                    }}
+                    step={2}
+                    style={
+                      {
+                        "--settings-slider-progress": `${(settings.panelBlur / MAX_PANEL_BLUR) * 100}%`,
+                        "--settings-slider-fill-offset": `${0.5 - settings.panelBlur / MAX_PANEL_BLUR}rem`,
+                      } as CSSProperties
+                    }
+                    type="range"
+                    value={settings.panelBlur}
                   />
                 </div>
               }
