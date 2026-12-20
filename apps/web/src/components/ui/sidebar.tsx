@@ -448,7 +448,7 @@ function Sidebar({
             // Personal build: a collapsed sidebar parks flush against the app rail, where a
             // sub-pixel sliver of its edge showed as a line; hide it once the slide ends.
             // A drag shows it from the first pixel, cut to the drag's width (see SidebarRestoreEdge).
-            "group-data-[collapsible=offcanvas]:invisible [[data-sidebar-drag-state]_&]:visible! [[data-sidebar-restoring]_&]:overflow-hidden",
+            "group-data-[collapsible=offcanvas]:invisible [[data-sidebar-drag-state]_&]:visible!",
             side === "left"
               ? "left-(--app-rail-width,0px) group-data-[collapsible=offcanvas]:left-[calc(var(--app-rail-width,0px)-var(--sidebar-width))]"
               : "right-0 group-data-[collapsible=offcanvas]:right-[calc(var(--sidebar-width)*-1)]",
@@ -547,14 +547,28 @@ function SidebarRestoreEdge({
     const gap = sidebar?.querySelector<HTMLElement>('[data-slot="sidebar-gap"]');
     const inner = container?.querySelector<HTMLElement>('[data-slot="sidebar-inner"]');
     if (!wrapper || !container || !gap || !inner) return null;
+    const chat = wrapper.querySelector<HTMLElement>('[data-slot="sidebar-inset"]');
     let restorePending = false;
-    // The list pushes the chat aside from the first pixel, as an open list does, so nothing
-    // overlaps. It keeps its full shape and the container cuts it to the pointer: squeezed
-    // narrower than its corners, its border drew a line past the chat's corners.
-    inner.style.minWidth = `${options.minWidth}px`;
-    wrapper.dataset.sidebarRestoring = "";
-    wrapper.dataset.sidebarDragState = "collapsed";
+    // The list pushes the chat aside from the first pixel, as an open list does, and is cut to
+    // the pointer at its full shape: squeezed, its corners went square and its border ran past
+    // the chat's corners. While it is narrower than its corner, the chat's corners finish the
+    // curve the list's began, so the two read as one panel.
+    const corner = parseFloat(getComputedStyle(inner).borderTopLeftRadius) || 0;
+    inner.style.minWidth = `${corner * 2}px`;
+    container.style.overflow = "clip";
+    container.style.setProperty("overflow-clip-margin", "1px");
     const setWidth = (value: number) => {
+      wrapper.dataset.sidebarDragState = value > 0 ? "expanded" : "collapsed";
+      const rest = corner - value;
+      for (const side of ["border-top-left-radius", "border-bottom-left-radius"]) {
+        if (value > 0 && rest > 0)
+          chat?.style.setProperty(
+            side,
+            `${rest}px ${corner - Math.sqrt(corner * corner - rest * rest)}px`,
+            "important",
+          );
+        else chat?.style.removeProperty(side);
+      }
       container.style.left = "var(--app-rail-width, 0px)";
       for (const element of [container, gap]) {
         element.style.width = `${value}px`;
@@ -569,7 +583,6 @@ function SidebarRestoreEdge({
       cancelOnInterrupt: true,
       resize(nextWidth) {
         restorePending = nextWidth >= 48;
-        wrapper.dataset.sidebarDragState = nextWidth > 0 ? "expanded" : "collapsed";
         const width = clampSidebarWidth(nextWidth, options);
         setWidth(restorePending ? width : Math.max(0, nextWidth));
         return width;
@@ -582,9 +595,12 @@ function SidebarRestoreEdge({
       },
       cleanup() {
         delete wrapper.dataset.sidebarDragState;
-        delete wrapper.dataset.sidebarRestoring;
         container.style.removeProperty("left");
+        container.style.removeProperty("overflow");
+        container.style.removeProperty("overflow-clip-margin");
         inner.style.removeProperty("min-width");
+        chat?.style.removeProperty("border-top-left-radius");
+        chat?.style.removeProperty("border-bottom-left-radius");
         for (const element of [container, gap]) element.style.removeProperty("width");
         // A drag let go short of opening snaps shut; the slide-closed animation read as a glitch.
         requestAnimationFrame(() =>
