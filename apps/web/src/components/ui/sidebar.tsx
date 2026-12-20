@@ -447,7 +447,6 @@ function Sidebar({
             "[[data-panel-animations=true]_&]:transition-[left,right,width,visibility] [[data-panel-animations=true]_&]:[transition-duration:var(--panel-animation-duration)] [[data-panel-animations=true]_&]:ease-out",
             // Personal build: a collapsed sidebar parks flush against the app rail, where a
             // sub-pixel sliver of its edge showed as a line; hide it once the slide ends.
-            // A drag shows it from the first pixel, cut to the drag's width (see SidebarRestoreEdge).
             "group-data-[collapsible=offcanvas]:invisible [[data-sidebar-drag-state]_&]:visible!",
             side === "left"
               ? "left-(--app-rail-width,0px) group-data-[collapsible=offcanvas]:left-[calc(var(--app-rail-width,0px)-var(--sidebar-width))]"
@@ -547,30 +546,26 @@ function SidebarRestoreEdge({
     const gap = sidebar?.querySelector<HTMLElement>('[data-slot="sidebar-gap"]');
     if (!wrapper || !container || !gap) return null;
     let restorePending = false;
-    // Like any sidebar dragged open, it snaps straight to its narrowest open width and follows
-    // the pointer from there; dragged back to the edge, it hides again.
-    const setWidth = (width: number | null) => {
-      if (width === null) {
-        delete wrapper.dataset.sidebarDragState;
-        gap.style.width = "0px";
-        return;
-      }
-      wrapper.dataset.sidebarDragState = "expanded";
-      container.style.left = "var(--app-rail-width, 0px)";
-      for (const element of [container, gap]) {
-        element.style.width = `${width}px`;
-        element.style.transitionDuration = "0ms";
-      }
-    };
+    wrapper.dataset.sidebarDragState = "collapsed";
     return {
       width: 0,
       edge: "right",
       bounds: { min: 0, max: options.maxWidth },
       cancelOnInterrupt: true,
       resize(nextWidth) {
-        restorePending = nextWidth > 0;
+        const shouldRestore = nextWidth >= 48;
+        if (shouldRestore !== restorePending) {
+          restorePending = shouldRestore;
+          wrapper.dataset.sidebarDragState = restorePending ? "expanded" : "collapsed";
+        }
         const width = clampSidebarWidth(nextWidth, options);
-        setWidth(restorePending ? width : null);
+        container.style.left = restorePending
+          ? "var(--app-rail-width, 0px)"
+          : `calc(var(--app-rail-width, 0px) - ${width}px)`;
+        for (const element of [container, gap]) {
+          element.style.width = `${restorePending || element === container ? width : 0}px`;
+          element.style.transitionDuration = "0ms";
+        }
         return width;
       },
       finish(width, moved) {
@@ -582,14 +577,10 @@ function SidebarRestoreEdge({
       cleanup() {
         delete wrapper.dataset.sidebarDragState;
         container.style.removeProperty("left");
-        for (const element of [container, gap]) element.style.removeProperty("width");
-        // Released at the edge, it stays shut without the slide-closed animation.
-        requestAnimationFrame(() =>
-          requestAnimationFrame(() => {
-            for (const element of [container, gap])
-              element.style.removeProperty("transition-duration");
-          }),
-        );
+        for (const element of [container, gap]) {
+          element.style.removeProperty("width");
+          element.style.removeProperty("transition-duration");
+        }
       },
     };
   });

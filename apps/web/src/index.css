@@ -3315,10 +3315,6 @@ html[data-theme-backdrop] {
 }
 html[data-theme-backdrop]
   [data-slot="sidebar"][data-variant="inset"][data-state="expanded"]
-  ~ [data-slot="sidebar-inset"],
-html[data-theme-backdrop]
-  [data-sidebar-drag-state="expanded"]
-  > [data-slot="sidebar"][data-variant="inset"]
   ~ [data-slot="sidebar-inset"] {
   border-inline-start-color: transparent;
 }
