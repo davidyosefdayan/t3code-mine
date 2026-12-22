@@ -3167,6 +3167,14 @@ html[data-theme-id]:not([data-theme-id=""])
 /* Personal build: hairlines between neighboring chats, like Messages. Each sits in the
    list's 1px gap, so a card fills exactly the space between its two lines; a highlighted,
    hovered, or focused row's card meets its neighbors with no line at either edge. */
+/* Personal build: chats screen time is blocking read greyed out until hovered. */
+li[data-thread-item][data-screen-time-blocked] > * {
+  opacity: 0.5;
+}
+li[data-thread-item][data-screen-time-blocked]:is(:hover, [data-highlighted]) > * {
+  opacity: 0.8;
+}
+
 li[data-thread-item] + li[data-thread-item]::before {
   content: "";
   position: absolute;

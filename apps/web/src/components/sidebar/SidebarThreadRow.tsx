@@ -69,6 +69,7 @@ import {
   Undo2Icon,
   UnplugIcon,
   XIcon,
+  LockIcon,
 } from "lucide-react";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
 import {
@@ -184,6 +185,7 @@ import { useThreadIntentPrefetch } from "./useThreadIntentPrefetch";
 import { threadWaitingOnYou, WAITING_ON_YOU_LABELS } from "../needsYouCount";
 import { threadRowPreview } from "./threadGroups";
 import { activeSurfaceClassName, selectedSurfaceClassName } from "./ThreadRowParts";
+import { useScreenTimeProjectBlocked } from "../../screenTime/screenTimeStore";
 
 // The fields thread rows show. Provider status pushes refresh `checkedAt`,
 // status and auth on every provider; leaving those out keeps each
@@ -1070,6 +1072,10 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     variantAction,
   } = props;
   const threadRef = scopeThreadRef(thread.environmentId, thread.id);
+  // Personal build: a chat whose project screen time is blocking shows greyed with a lock.
+  const screenTimeBlocked = useScreenTimeProjectBlocked(
+    `${thread.environmentId}:${thread.projectId}`,
+  );
   const threadKey = scopedThreadKey(threadRef);
   const canOperateThread = useEnvironmentScope(thread.environmentId, AuthOrchestrationOperateScope);
   const canTriageThread = !useEnvironmentScopeDenied(
@@ -1546,6 +1552,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       )}
       dir={textDirection(thread.title)}
     >
+      {screenTimeBlocked ? (
+        <LockIcon aria-hidden className="me-1 inline size-3 -translate-y-px opacity-80" />
+      ) : null}
       {thread.title}
       {isRegeneratingTitle ? (
         <ActivityShimmerOverlay className="truncate">{thread.title}</ActivityShimmerOverlay>
@@ -2067,6 +2076,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     return (
       <li
         data-thread-item={threadKey}
+        data-screen-time-blocked={screenTimeBlocked || undefined}
         data-sidebar-section={props.section}
         {...sortableRootProps}
         {...(fileDropHandlers ?? {})}
@@ -2357,6 +2367,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   return (
     <li
       data-thread-item={threadKey}
+      data-screen-time-blocked={screenTimeBlocked || undefined}
       data-sidebar-section={props.section}
       data-highlighted={props.isActive || isSelected || undefined}
       {...sortableRootProps}

@@ -1,4 +1,5 @@
 import { ReadAloudPreference } from "./readAloud.ts";
+import { ScreenTimeRules, ScreenTimeSettingsWaitSeconds } from "./screenTime.ts";
 import { EasDeviceHostConfigs, SimlockDeviceHostConfigs, SshDeviceHostConfigs } from "./device.ts";
 import {
   AuthOrchestrationOperateScope,
@@ -477,6 +478,11 @@ export const ClientSettingsSchema = Schema.Struct({
   panelBlur: PanelBlur.pipe(Schema.withDecodingDefault(Effect.succeed(4))),
   // Null keeps each appearance's own tint (index.css).
   frameTint: Schema.NullOr(FrameTint).pipe(Schema.withDecodingDefault(Effect.succeed(null))),
+  // Personal build: screen time limits (Settings → Screen time).
+  screenTimeRules: ScreenTimeRules.pipe(Schema.withDecodingDefault(Effect.succeed([]))),
+  screenTimeSettingsWaitSeconds: ScreenTimeSettingsWaitSeconds.pipe(
+    Schema.withDecodingDefault(Effect.succeed(300)),
+  ),
   // Personal build: command palette rows pinned to the top bar, by row value and title.
   pinnedQuickActions: Schema.Array(PinnedQuickAction).pipe(
     Schema.withDecodingDefault(
