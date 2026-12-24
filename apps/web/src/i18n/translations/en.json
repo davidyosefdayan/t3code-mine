@@ -21431,7 +21431,6 @@
   "a294d1740aa48375": "Press shortcut…",
   "9648647691fbd9e4": "Change shortcut",
   "5d79960ab601b701": "Choose shortcut",
-  "52cc637aba4cf9bd": "Warnings",
   "0541aa7bd4b27cff": "1 needs you",
   "536f22b18be19223": [["count"], " need you"],
   "13540218591f694b": [["count"], " unread"],
@@ -21453,6 +21452,7 @@
   "6d45e4147fa299c7": "Pin actions",
   "2e25ceba1f373a10": "More pinned actions",
   "6c95660216a937dc": "Search threads, projects, and commands",
+  "3d08d6030b5c4a7f": "Intel build on Apple Silicon",
   "18600b36873c0a35": "T3 Code home",
   "aba2fe3ecdb4e1ed": [
     [

@@ -21587,7 +21587,6 @@
   "a294d1740aa48375": "Tryck på kortkommando…",
   "9648647691fbd9e4": "Ändra kortkommando",
   "5d79960ab601b701": "Välj kortkommando",
-  "52cc637aba4cf9bd": "Warnings",
   "0541aa7bd4b27cff": "1 behöver dig",
   "536f22b18be19223": [["count"], " behöver dig"],
   "13540218591f694b": [["count"], " olästa"],
@@ -21609,6 +21608,7 @@
   "6d45e4147fa299c7": "Fäst åtgärder",
   "2e25ceba1f373a10": "Fler fästa åtgärder",
   "6c95660216a937dc": "Sök trådar, projekt och kommandon",
+  "3d08d6030b5c4a7f": "Intel build on Apple Silicon",
   "18600b36873c0a35": "T3 Code start",
   "aba2fe3ecdb4e1ed": [
     [

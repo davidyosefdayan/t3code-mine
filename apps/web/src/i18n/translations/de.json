@@ -21779,7 +21779,6 @@
   "a294d1740aa48375": "Tastenkürzel drücken…",
   "9648647691fbd9e4": "Tastenkürzel ändern",
   "5d79960ab601b701": "Tastenkürzel wählen",
-  "52cc637aba4cf9bd": "Warnings",
   "0541aa7bd4b27cff": "1 wartet auf dich",
   "536f22b18be19223": [["count"], " warten auf dich"],
   "13540218591f694b": [["count"], " ungelesen"],
@@ -21801,6 +21800,7 @@
   "6d45e4147fa299c7": "Aktionen anheften",
   "2e25ceba1f373a10": "Weitere angeheftete Aktionen",
   "6c95660216a937dc": "Threads, Projekte und Befehle durchsuchen",
+  "3d08d6030b5c4a7f": "Intel build on Apple Silicon",
   "18600b36873c0a35": "T3-Code-Startseite",
   "aba2fe3ecdb4e1ed": [
     [

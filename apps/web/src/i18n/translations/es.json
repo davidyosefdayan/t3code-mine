@@ -21694,7 +21694,6 @@
   "a294d1740aa48375": "Pulsa el atajo…",
   "9648647691fbd9e4": "Cambiar atajo",
   "5d79960ab601b701": "Elegir atajo",
-  "52cc637aba4cf9bd": "Warnings",
   "0541aa7bd4b27cff": "1 te necesita",
   "536f22b18be19223": [["count"], " te necesitan"],
   "13540218591f694b": [["count"], " sin leer"],
@@ -21716,6 +21715,7 @@
   "6d45e4147fa299c7": "Fijar acciones",
   "2e25ceba1f373a10": "Más acciones fijadas",
   "6c95660216a937dc": "Buscar hilos, proyectos y comandos",
+  "3d08d6030b5c4a7f": "Intel build on Apple Silicon",
   "18600b36873c0a35": "Inicio de T3 Code",
   "aba2fe3ecdb4e1ed": [
     [

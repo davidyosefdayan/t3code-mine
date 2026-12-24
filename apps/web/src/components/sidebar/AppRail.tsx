@@ -1,10 +1,4 @@
-import {
-  ChartColumnBigIcon,
-  Icon,
-  MessagesSquareIcon,
-  TriangleAlertIcon,
-  type IconNode,
-} from "lucide-react";
+import { ChartColumnBigIcon, Icon, MessagesSquareIcon, type IconNode } from "lucide-react";
 import type { MouseEvent, ReactNode } from "react";
 import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 import { useEffect } from "react";
@@ -24,14 +18,12 @@ import { readIssueListPreferences } from "../issue/issueListPreferences";
 import { IssueGlyph } from "../issue/issuePresentation";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
 import { readPullRequestListPreferences } from "../pullRequest/pullRequestListPreferences";
-import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
-import { SidebarMenu } from "../ui/sidebar";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
-import { SidebarHostPressureWarning } from "./SidebarHostPressureWarning";
 import { SkillsIcon } from "../skills/SkillsIcon";
 import { ForkUpdateRailButton } from "./ForkUpdateRailButton";
 import { RailDot } from "./RailDot";
-import { SidebarUpdateArchitectureWarning, SidebarUpdatePill } from "./SidebarUpdatePill";
+import { RailWarnings } from "./RailWarnings";
+import { SidebarUpdatePill } from "./SidebarUpdatePill";
 import { useNavigateToMainApp } from "./mainAppLocation";
 import { useNeedsYouCounts } from "../needsYouCount";
 
@@ -113,54 +105,6 @@ function RailButton(props: {
       </TooltipTrigger>
       <TooltipPopup side="right">{props.tooltip ?? props.label}</TooltipPopup>
     </Tooltip>
-  );
-}
-
-function AppWarnings() {
-  return (
-    <SidebarMenu>
-      <SidebarHostPressureWarning />
-      <SidebarUpdateArchitectureWarning />
-    </SidebarMenu>
-  );
-}
-
-/**
- * Personal build: warnings about the whole app (this machine under load, a build for the wrong
- * chip) sit behind one rail icon on every page, not in the thread list's footer. A hidden copy
- * of the warnings decides whether the icon shows, as each warning hides itself when not needed.
- */
-function RailWarnings() {
-  const gt = useGT();
-  return (
-    <div className="flex [&:not(:has([data-rail-warnings-probe]_li))]:hidden">
-      <div data-rail-warnings-probe="" hidden>
-        <AppWarnings />
-      </div>
-      <Popover>
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <PopoverTrigger
-                render={
-                  <button
-                    type="button"
-                    aria-label={gt`Warnings`}
-                    className="relative flex size-9 cursor-pointer items-center justify-center rounded-lg text-warning-foreground outline-none hover:bg-row-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&_svg]:size-[18px]"
-                  />
-                }
-              />
-            }
-          >
-            <TriangleAlertIcon />
-          </TooltipTrigger>
-          <TooltipPopup side="right">{gt`Warnings`}</TooltipPopup>
-        </Tooltip>
-        <PopoverPopup side="right" align="end" width="md" padding="compact">
-          <AppWarnings />
-        </PopoverPopup>
-      </Popover>
-    </div>
   );
 }
 

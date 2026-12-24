@@ -21815,7 +21815,6 @@
   "a294d1740aa48375": "Appuyez sur le raccourci…",
   "9648647691fbd9e4": "Changer le raccourci",
   "5d79960ab601b701": "Choisir un raccourci",
-  "52cc637aba4cf9bd": "Warnings",
   "0541aa7bd4b27cff": "1 a besoin de vous",
   "536f22b18be19223": [["count"], " ont besoin de vous"],
   "13540218591f694b": [["count"], " non lus"],
@@ -21837,6 +21836,7 @@
   "6d45e4147fa299c7": "Épingler des actions",
   "2e25ceba1f373a10": "Autres actions épinglées",
   "6c95660216a937dc": "Rechercher des fils, projets et commandes",
+  "3d08d6030b5c4a7f": "Intel build on Apple Silicon",
   "18600b36873c0a35": "Accueil T3 Code",
   "aba2fe3ecdb4e1ed": [
     [
