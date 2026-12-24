@@ -1858,11 +1858,12 @@ function codexThreadRuntimeParams(input: {
           [`mcp_servers.${CODEX_T3_MCP_SERVER}`]: {
             ...t3Server,
             disabled_tools: CODEX_DIRECT_ONLY_T3_TOOLS,
-            // Personal build: send_to_user and Needs you change only what the user
-            // sees, so they never ask.
+            // Personal build: send_to_user, Needs you and staying quiet change only what the
+            // user sees, so they never ask.
             tools: {
               send_to_user: { approval_mode: "approve" },
               t3_needs_you: { approval_mode: "approve" },
+              t3_stay_quiet: { approval_mode: "approve" },
             },
           },
           // Code Mode runs a blocking wait or delegate wait as a nested call, and the model

@@ -812,6 +812,7 @@ function commandThreadId(command: OrchestrationV2ServerCommand): ThreadId {
     case "subagent.stop":
     case "run.interrupt":
     case "run.output.submit":
+    case "run.handled-quietly.set":
     case "queued-message.promote-to-steer":
     case "queued-run.start":
     case "queue.resume":
@@ -14620,6 +14621,70 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     });
   });
 
+  // Personal build: saved on the wake itself (its message and its row), which every client loads
+  // even when the run's tool calls are paged out. Existing events, so official apps still decode.
+  const dispatchRunHandledQuietly = Effect.fn("Orchestrator.dispatchRunHandledQuietly")(function* (
+    command: Extract<OrchestrationV2InternalCommand, { readonly type: "run.handled-quietly.set" }>,
+    events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
+  ) {
+    const { runs } = yield* projectionStore
+      .getThreadRecords(command.threadId, ["runs"], { runIds: [command.runId] })
+      .pipe(mapDispatchError(command));
+    const run = runs[0];
+    const { messages, turnItems } =
+      run === undefined
+        ? { messages: [], turnItems: [] }
+        : yield* projectionStore
+            .getThreadRecords(command.threadId, ["messages", "turnItems"], {
+              messageIds: [run.userMessageId],
+              turnItemTypes: ["notification"],
+              turnItemRunIds: [run.id],
+            })
+            .pipe(mapDispatchError(command));
+    const message = messages.find((candidate) => candidate.id === run?.userMessageId);
+    if (
+      run === undefined ||
+      (!isActiveRun(run) && run.status !== "queued") ||
+      message === undefined ||
+      (message.notification === undefined && message.delegatedCompletion === undefined)
+    ) {
+      return yield* new OrchestratorDispatchError({
+        commandId: command.commandId,
+        commandType: command.type,
+        cause: `Run ${command.runId} was not started by a background update.`,
+      });
+    }
+    const now = yield* DateTime.now;
+    const origin = {
+      threadId: command.threadId,
+      runId: run.id,
+      ...(run.rootNodeId === null ? {} : { nodeId: run.rootNodeId }),
+      providerInstanceId: run.providerInstanceId,
+      occurredAt: now,
+    };
+    yield* emit(
+      events,
+      command,
+    )({
+      ...origin,
+      type: "message.updated",
+      // `updatedAt` stays: it dates the wake for the thread list, and nothing was sent.
+      payload: { ...message, handledQuietly: command.status },
+    });
+    const wakeItemId = idAllocator.derive.userTurnItem({ messageId: message.id });
+    const item = turnItems.find((candidate) => candidate.id === wakeItemId);
+    if (item?.type === "notification") {
+      yield* emit(
+        events,
+        command,
+      )({
+        ...origin,
+        type: "turn-item.updated",
+        payload: { ...item, handledQuietly: command.status, updatedAt: now },
+      });
+    }
+  });
+
   const dispatchQueuedRunEdit = Effect.fn("Orchestrator.dispatchQueuedRunEdit")(function* (
     command: Extract<OrchestrationV2Command, { readonly type: "queued-run.edit" }>,
     events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
@@ -19223,6 +19288,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         break;
       case "run.output.submit":
         yield* dispatchRunOutputSubmit(command, events);
+        break;
+      case "run.handled-quietly.set":
+        yield* dispatchRunHandledQuietly(command, events);
         break;
       case "checkpoint.rollback":
         yield* dispatchCheckpointRollback(command, events, effects);

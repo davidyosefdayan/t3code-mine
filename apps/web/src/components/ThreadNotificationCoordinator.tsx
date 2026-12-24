@@ -395,6 +395,8 @@ export function startThreadNotifications(
         quiet:
           state.raw.latestRunStopRequested === true ||
           state.raw.latestRunQuiet === true ||
+          // Personal build: a job the agent kept quiet about can finish a turn you already read.
+          (state.completedAt !== null && visitedAtMs(state.thread) >= state.completedAt) ||
           !inProjectScope(environmentId, state.thread) ||
           settledWhileHeld(prior, state),
         snoozed: isSnoozedForNotification(state.thread, state.completedAt, now),

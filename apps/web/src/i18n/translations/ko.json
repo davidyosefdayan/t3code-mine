@@ -1669,6 +1669,8 @@
       }
     ]
   ],
+  "5c939171b6a9c284": "Stayed quiet",
+  "0623cf10c05f6d89": "Tried to stay quiet",
   "237d6784f11f577c": [
     [
       "count",
@@ -8978,6 +8980,10 @@
     },
     "(으)로 전환"
   ],
+  "2dfbd2d930c2f510": ["Effort changed to ", ["effort"]],
+  "b7ccf03c6d07eaf1": ["Switched to ", ["name"]],
+  "3203d2dcc023e2d1": "Moved to its own copy of the project",
+  "c6e7895b4cf454b5": ["Couldn't pass the conversation to ", ["agent"]],
   "bb5a5ea74c0d66a4": "이 ChatGPT 연결에서는 Fast와 Ultrafast를 사용할 수 없습니다. 계정에서 지원하는 속도 옵션을 사용하려면 기존 Codex CLI 로그인을 사용하세요.",
   "5c0eb4217bb673bd": "ChatGPT 요금제 사용 중",
   "5ccdfad88d67abce": "스레드 탐색 경로",
@@ -9025,6 +9031,16 @@
   "95021203628e2378": "파일도 되돌리기",
   "c1c9ebabaa960f8c": "되돌리고 변경 사항 유지",
   "febf6f6fee5b8743": "에이전트가 작업 중",
+  "740e3a543e1188e9": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " unread message"],
+        "other": [["count"], " unread messages"]
+      }
+    ]
+  ],
   "a1aa5adb2216d8b8": [["title"], "의 승인 요청"],
   "a78c8455ab1af621": "승인 결정을 제출하지 못했습니다.",
   "3c3c80c2618f768d": [
@@ -10627,6 +10643,8 @@
   "576dfa37e05731fb": "포크 열기",
   "1e18736c5a0b0c8f": [["environment"], "에서"],
   "173bb3a942561a0e": "새 세션",
+  "2a6a3888441dbe6c": ["Moved here from ", ["machine"]],
+  "d81d275f6a0d8cf8": "Moved here from another machine",
   "e068ab7312d3a55a": "컨텍스트 인계 대기 중",
   "50f167ba2a9765f4": "컨텍스트 인계",
   "37c5c772522019f5": [
@@ -10716,8 +10734,17 @@
   "ca5397d714dca11e": [["name"], ", 확대 가능한 이미지"],
   "a94e7cc3467cdfec": "클릭하면 확대하거나 화면에 맞춤으로 돌아갑니다. 핀치 또는 Ctrl+스크롤로 확대/축소하고, 스크롤 또는 드래그로 이동합니다. Enter로 확대 전환, 더하기 또는 빼기로 확대/축소, 0으로 화면에 맞춤.",
   "9cdd66bcf2496b9b": [["percent"], "% 확대"],
+  "ae7e6676c5505e93": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Handled ", ["count"], " update quietly"],
+        "other": ["Handled ", ["count"], " updates quietly"]
+      }
+    ]
+  ],
   "0e4144a1fb4f4bd1": "작업 중",
-  "f8fd74b6c67cc57c": "작업 시간",
   "79f4f5308329d5ec": "이전 요청이 시작되었을 수 있습니다. 다시 보내기 전에 해당 스레드를 열어 확인하세요.",
   "4cc80e7eebc431d7": [["model"], "을(를) 시작할 수 없습니다"],
   "0c2408352fbf45df": "메시지를 보내지 못했습니다.",
@@ -12448,6 +12475,10 @@
   "9fb98cdaf4b1fde3": "동영상 불러오는 중",
   "98ee8f5ba993e3fd": "동영상 재생",
   "0d28925bafe62ee3": "원본 열기",
+  "7d5016e18f002572": "Forked to a new chat",
+  "3aa5c4c5ca66d242": "Forked from another chat",
+  "e46ec2036b8dd2a4": "the agent",
+  "77bc8568d7e9aba7": ["You stopped ", ["agent"]],
   "9dbc2a4add6ed9b7": "동영상 다운로드",
   "19a6b04527769b10": "데이터 URL 페이로드가 없습니다.",
   "b8c60be2df7aa20e": "이 인라인 미디어를 디코딩할 수 없습니다.",

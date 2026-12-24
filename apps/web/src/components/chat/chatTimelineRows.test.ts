@@ -1,5 +1,6 @@
 import {
   MessageId,
+  ProviderInstanceId,
   ProviderTurnId,
   RunId,
   ThreadId,
@@ -9,9 +10,15 @@ import {
   type ToolCallVisibility,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
+import { mSource } from "gt-react";
 import { describe, expect, it } from "vite-plus/test";
 
 import { deriveTimelineEntriesFromVisibleTurnItems } from "../../session-logic";
+import {
+  chatFoldKeysByEntryId,
+  type ChatSender,
+  type ChatTimelineRowsInput,
+} from "./chatTimelineModel";
 import { CHAT_TYPING_ROW_ID, deriveChatTimelineRows } from "./chatTimelineRows";
 import type { MessagesTimelineRow } from "./MessagesTimeline.logic";
 
@@ -117,23 +124,34 @@ const projected = (item: OrchestrationV2TurnItem): OrchestrationV2ProjectedTurnI
   item,
 });
 
-function rowsFor(
+const run = (id: RunId, model: string) => ({
+  id,
+  ordinal: 0,
+  providerInstanceId: ProviderInstanceId.make("agent"),
+  modelSelection: { instanceId: ProviderInstanceId.make("agent"), model },
+});
+
+interface RowOptions {
+  readonly working?: RunId;
+  /** The provider turn ended while background work keeps the run open. */
+  readonly turnEnded?: boolean;
+  readonly latest?: { runId: RunId; start: number; end: number; status?: "interrupted" };
+  readonly runs?: ChatTimelineRowsInput["runs"];
+  readonly unread?: { after: string; before: string };
+  readonly expanded?: ReadonlyArray<string>;
+  readonly expandedRuns?: ReadonlyArray<RunId>;
+  readonly visibility?: ToolCallVisibility;
+}
+
+function inputFor(
   items: ReadonlyArray<OrchestrationV2TurnItem>,
-  options: {
-    readonly working?: RunId;
-    /** The provider turn ended while background work keeps the run open. */
-    readonly turnEnded?: boolean;
-    readonly latest?: { runId: RunId; start: number; end: number };
-    readonly expanded?: ReadonlyArray<string>;
-    readonly expandedRuns?: ReadonlyArray<RunId>;
-    readonly visibility?: ToolCallVisibility;
-  } = {},
-): MessagesTimelineRow[] {
+  options: RowOptions = {},
+): ChatTimelineRowsInput {
   const timelineEntries = deriveTimelineEntriesFromVisibleTurnItems({
     visibleTurnItems: items.map(projected),
     optimisticMessages: [],
   });
-  return deriveChatTimelineRows({
+  return {
     timelineEntries,
     latestRun: options.working
       ? {
@@ -146,7 +164,7 @@ function rowsFor(
       : options.latest
         ? {
             runId: options.latest.runId,
-            status: "completed",
+            status: options.latest.status ?? "completed",
             startedAt: iso(options.latest.start),
             completedAt: iso(options.latest.end),
           }
@@ -156,26 +174,38 @@ function rowsFor(
     expandedWorkGroupIds: new Set(options.expanded ?? []),
     expandedRunIds: new Set(options.expandedRuns ?? []),
     ...(options.visibility ? { toolCallVisibility: options.visibility } : {}),
+    runs: options.runs,
+    unread: options.unread,
     turnDiffSummaries: [],
     supportsConversationRollback: false,
-  });
+  };
 }
+
+const rowsFor = (items: ReadonlyArray<OrchestrationV2TurnItem>, options?: RowOptions) =>
+  deriveChatTimelineRows(inputFor(items, options));
 
 /** A compact picture of the rows: ids, plus what each chat row says. */
 function shape(rows: ReadonlyArray<MessagesTimelineRow>) {
   return rows.map((row) => {
+    const name = (sender: ChatSender | null | undefined) => (sender ? `${sender.model} · ` : "");
     const text = (() => {
       switch (row.kind) {
         case "chat-work":
-          return `live: ${row.label}`;
+          return `live: ${name(row.sender)}${row.label}`;
         case "chat-typing":
           return "typing";
         case "turn-fold":
-          return `line: ${row.label}`;
+          return `line: ${name(row.sender)}${row.label}`;
+        case "chat-name":
+          return `name: ${row.sender.model}`;
+        case "chat-switch":
+          return `switch: ${row.to.model}`;
+        case "chat-unread":
+          return `unread: ${row.count}`;
+        case "chat-note":
+          return `note: ${row.text}`;
         case "message":
           return row.chat ? `${row.chat}: ${row.message.text}` : `${row.message.role}: ${row.id}`;
-        case "work":
-          return `${row.chat ?? "work"}: ${row.id}`;
         default:
           return `${row.kind}: ${row.id}`;
       }
@@ -185,7 +215,7 @@ function shape(rows: ReadonlyArray<MessagesTimelineRow>) {
 }
 
 describe("deriveChatTimelineRows", () => {
-  it("folds a finished turn into upstream's line, with the answer as a bubble", () => {
+  it("puts a finished turn's work on one line above its message, on a rail when opened", () => {
     const items = [
       user("ask", 0, runA),
       thought("think", 1, runA),
@@ -195,19 +225,25 @@ describe("deriveChatTimelineRows", () => {
       assistant("answer", 9, runA, "All done."),
     ];
     const latest = { runId: runA, start: 0, end: 12 };
-    expect(shape(rowsFor(items, { latest }))).toEqual([
+    const runs = [run(runA, "opus")];
+    expect(shape(rowsFor(items, { latest, runs }))).toEqual([
       "user: ask",
-      "line: Worked for 12s",
+      "line: opus · Worked for 9s",
       "answer: All done.",
     ]);
-    // Opened, upstream's step rows sit on the line's rail.
-    const opened = shape(rowsFor(items, { latest, expandedRuns: [runA] }));
-    expect(opened[0]).toBe("user: ask");
-    expect(opened[1]).toBe("line: Worked for 12s");
+    const opened = shape(rowsFor(items, { latest, runs, expandedRuns: [runA] }));
+    expect(opened.slice(0, 2)).toEqual(["user: ask", "line: opus · Worked for 9s"]);
     expect(opened.at(-1)).toBe("answer: All done.");
-    expect(opened.slice(2, -1).length).toBeGreaterThan(0);
-    expect(opened.slice(2, -1).every((row) => row.startsWith("  "))).toBe(true);
     expect(opened).toContain("  assistant: note");
+    expect(opened.slice(2, -1).every((row) => row.startsWith("  "))).toBe(true);
+  });
+
+  it("shows only the name over a message that took no work", () => {
+    const rows = rowsFor([user("ask", 0, runA), assistant("answer", 2, runA, "Yes.")], {
+      latest: { runId: runA, start: 0, end: 2 },
+      runs: [run(runA, "opus")],
+    });
+    expect(shape(rows)).toEqual(["user: ask", "name: opus", "answer: Yes."]);
   });
 
   it("shows a working turn's steps on a rail under its line, open at first, above a typing bubble", () => {
@@ -235,9 +271,17 @@ describe("deriveChatTimelineRows", () => {
     ]);
   });
 
-  it("drops the typing bubble once the turn ended, while background work keeps it live", () => {
-    const rows = rowsFor([user("ask", 0, runA)], { working: runA, turnEnded: true });
-    expect(shape(rows)).toEqual(["user: ask", "live: Working for"]);
+  it("shows nothing happening once the turn ended, while background work keeps its run open", () => {
+    const items = [
+      user("ask", 0, runA),
+      command("ls", 1, runA),
+      assistant("answer", 4, runA, "Started it."),
+    ];
+    expect(shape(rowsFor(items, { working: runA, turnEnded: true }))).toEqual([
+      "user: ask",
+      "line: Worked for 4s",
+      "answer: Started it.",
+    ]);
   });
 
   it("starts a new working stretch after a steer, ending the one before it", () => {
@@ -249,8 +293,7 @@ describe("deriveChatTimelineRows", () => {
     ];
     expect(shape(rowsFor(items, { working: runA }))).toEqual([
       "user: ask",
-      "live: Worked for",
-      "  work: build",
+      "line: Worked for 4s",
       "user: more",
       "live: Working for",
       "  work-live: live-activity-row",
@@ -271,12 +314,10 @@ describe("deriveChatTimelineRows", () => {
     ];
     expect(shape(rowsFor(items, { working: runA }))).toEqual([
       "user: ask",
-      "live: Worked for",
-      "  work: build",
+      "line: Worked for 3s",
       "answer: Here is the plain version.",
       "user: more",
-      "live: Worked for",
-      "  work: think",
+      "line: Worked for 2s",
       "user: again",
       "user: third",
       "live: Working for",
@@ -285,7 +326,7 @@ describe("deriveChatTimelineRows", () => {
     ]);
   });
 
-  it("keeps the whole running turn on its rail when a notice lands mid-turn", () => {
+  it("keeps the whole running turn on its rail when a job finishes mid-turn", () => {
     const items = [
       user("ask", 0, runA),
       command("ls", 1, runA),
@@ -296,21 +337,7 @@ describe("deriveChatTimelineRows", () => {
     ];
     const rows = shape(rowsFor(items, { working: runA }));
     expect(rows.slice(0, 3)).toEqual(["user: ask", "live: Working for", "  work: ls"]);
-  });
-
-  it("shows what the agent said just before your steer as a reply, not a step", () => {
-    const items = [
-      user("ask", 0, runA),
-      command("build", 1, runA, "make build"),
-      assistant("explain", 3, runA, "Here is the plain version."),
-      user("more", 4, runA, "steer"),
-      command("tests", 5, runA, "vp test run", true),
-    ];
-    const rows = shape(rowsFor(items, { working: runA }));
-    expect(rows).toContain("answer: Here is the plain version.");
-    expect(rows.indexOf("answer: Here is the plain version.")).toBeLessThan(
-      rows.indexOf("user: more"),
-    );
+    expect(rows.slice(2, -1).every((row) => row.startsWith("  "))).toBe(true);
   });
 
   it("keeps what the agent said as a step while your steer waits to be read", () => {
@@ -327,14 +354,26 @@ describe("deriveChatTimelineRows", () => {
 
   it("keeps a steer the agent hasn't read at the bottom, under the typing bubble", () => {
     const unread = { ...user("more", 4, runA, "steer"), status: "pending" as const };
-    const items = [user("ask", 0, runA), command("build", 1, runA, "make build"), unread];
-    expect(shape(rowsFor(items, { working: runA }))).toEqual([
-      "user: ask",
+    // The server records a steer as done, then as pending, then as done once it is read.
+    for (const steer of [user("more", 4, runA, "steer"), unread]) {
+      const items = [user("ask", 0, runA), command("build", 1, runA, "make build"), steer];
+      expect(shape(rowsFor(items, { working: runA }))).toEqual([
+        "user: ask",
+        "live: Working for",
+        "  work: build",
+        "  thinking: live-activity-row",
+        "typing",
+        "user: more:waiting",
+      ]);
+    }
+    const read = { ...unread, status: "completed" as const, updatedAt: at(5) };
+    const items = [user("ask", 0, runA), command("build", 1, runA, "make build"), read];
+    expect(shape(rowsFor(items, { working: runA })).slice(1)).toEqual([
+      "line: Worked for 4s",
+      "user: more",
       "live: Working for",
-      "  work: build",
       "  thinking: live-activity-row",
       "typing",
-      "user: more:waiting",
     ]);
   });
 
@@ -352,35 +391,43 @@ describe("deriveChatTimelineRows", () => {
     }
   });
 
-  it("shows message_user as the agent speaking, which no fold hides", () => {
+  it("ends the work line at a message sent mid-turn, and starts a new one for the next message", () => {
     const items = [
       user("ask", 0, runA),
       command("ls", 1, runA),
       messageUser("tell", 2, runA, "Found the bug; fixing it now."),
       command("fix", 3, runA, "apply patch", true),
     ];
-    expect(shape(rowsFor(items, { working: runA }))).toContain(
+    expect(shape(rowsFor(items, { working: runA }))).toEqual([
+      "user: ask",
+      "line: Worked for 2s",
       "to-user: Found the bug; fixing it now.",
-    );
+      "live: Working for",
+      "  work-live: live-activity-row",
+      "typing",
+    ]);
 
     const settled = [
       ...items.slice(0, 3),
       command("fix", 3, runA, "apply patch"),
       assistant("answer", 6, runA, "Fixed."),
     ];
-    for (const visibility of ["showAll", "hideAll", "zen"] as const) {
-      const rows = shape(
-        rowsFor(settled, { latest: { runId: runA, start: 0, end: 6 }, visibility }),
-      ).filter((row) => !row.startsWith("line:"));
-      expect(rows).toEqual([
-        "user: ask",
-        "to-user: Found the bug; fixing it now.",
-        "answer: Fixed.",
-      ]);
+    const latest = { runId: runA, start: 0, end: 6 };
+    expect(shape(rowsFor(settled, { latest }))).toEqual([
+      "user: ask",
+      "line: Worked for 2s",
+      "to-user: Found the bug; fixing it now.",
+      "line: Worked for 4s",
+      "answer: Fixed.",
+    ]);
+    for (const visibility of ["hideAll", "zen"] as const) {
+      expect(
+        shape(rowsFor(settled, { latest, visibility })).filter((row) => !row.startsWith("line:")),
+      ).toEqual(["user: ask", "to-user: Found the bug; fixing it now.", "answer: Fixed."]);
     }
   });
 
-  it("gives every bubble its meta row, even when more work follows it in the turn", () => {
+  it("puts steps taken after the last message with the work above it", () => {
     const rows = rowsFor(
       [
         user("ask", 0, runA),
@@ -390,46 +437,165 @@ describe("deriveChatTimelineRows", () => {
       ],
       { latest: { runId: runA, start: 0, end: 5 } },
     );
-    expect(rows.some((row) => row.kind === "assistant-meta")).toBe(false);
-    expect(rows.find((row) => row.kind === "message" && row.chat === "answer")).toMatchObject({
-      showAssistantMeta: true,
-      showAssistantCopyButton: true,
-    });
+    expect(shape(rows)).toEqual([
+      "user: ask",
+      "line: Worked for 3s",
+      "answer: Here is my recommendation.",
+    ]);
+    expect(rows.at(-1)).toMatchObject({ showAssistantMeta: true, showAssistantCopyButton: true });
   });
 
-  it("centers a job finishing as an event", () => {
-    const rows = rowsFor(
-      [
-        user("ask", 0, runA),
-        command("ls", 1, runA),
-        notification("job-done", 2, runA),
-        assistant("answer", 5, runA, "Done."),
-      ],
-      { latest: { runId: runA, start: 0, end: 5 } },
+  it("shares one line between quiet updates of the same agent, until something ends it", () => {
+    const wake = (runId: RunId, second: number, status?: string) => [
+      { ...notification(`job-${runId}`, second, runId), handledQuietly: status },
+      assistant(`said-${runId}`, second + 1, runId, status ? "Tests passed." : ""),
+    ];
+    const runC = RunId.make("run-c");
+    const runD = RunId.make("run-d");
+    const asked = [
+      user("ask", 0, runA),
+      command("ls", 1, runA),
+      assistant("answer", 4, runA, "Waiting on two jobs."),
+    ];
+    const quiet = [...asked, ...wake(runB, 10, "Tests passed"), ...wake(runC, 20)];
+    const latest = { runId: runC, start: 20, end: 21 };
+    const runs = [run(runA, "opus"), run(runB, "opus"), run(runC, "opus"), run(runD, "gpt")];
+    expect(shape(rowsFor(quiet, { latest, runs }))).toEqual([
+      "user: ask",
+      "line: opus · Worked for 4s",
+      "answer: Waiting on two jobs.",
+      "line: opus · Handled 2 updates quietly",
+    ]);
+    // The agent's own words about it sit with the work.
+    const line = RunId.make(`quiet:${runB}`);
+    expect(shape(rowsFor(quiet, { latest, runs, expandedRuns: [line] }))).toContain(
+      "  note: Tests passed",
     );
-    expect(shape(rows)).toContain("event: job-done");
+    const switched = [...quiet, ...wake(runD, 30, "Fine")];
+    expect(
+      shape(rowsFor(switched, { latest: { runId: runD, start: 30, end: 31 }, runs })).slice(3),
+    ).toEqual([
+      "line: opus · Handled 2 updates quietly",
+      "switch: gpt",
+      "line: gpt · Handled 1 update quietly",
+    ]);
   });
 
-  it("puts a notice above the work line, never under it", () => {
-    const items = [user("ask", 0, runA), command("ls", 1, runA), notification("job-done", 2, runA)];
-    const live = shape(rowsFor(items, { working: runA }));
-    expect(live.indexOf("event: job-done")).toBeLessThan(live.indexOf("live: Working for"));
-    const settled = shape(
-      rowsFor([...items, assistant("answer", 5, runA, "Done.")], {
-        latest: { runId: runA, start: 0, end: 5 },
-      }),
-    );
-    const line = settled.findIndex((text) => text.startsWith("line: "));
-    expect(line).toBeGreaterThan(-1);
-    expect(settled.indexOf("event: job-done")).toBeLessThan(line);
+  it("keeps a wake's message a message, with its own work above it", () => {
+    const items = [
+      user("ask", 0, runA),
+      assistant("answer", 4, runA, "Waiting on the review."),
+      notification("job", 10, runB),
+      command("look", 11, runB),
+      assistant("news", 15, runB, "The review found a bug."),
+    ];
+    expect(shape(rowsFor(items, { latest: { runId: runB, start: 10, end: 15 } }))).toEqual([
+      "user: ask",
+      "answer: Waiting on the review.",
+      "line: Worked for 5s",
+      "answer: The review found a bug.",
+    ]);
+    // Until it writes, there may be nothing for you, so nothing types.
+    expect(shape(rowsFor(items.slice(0, 4), { working: runB }))).not.toContain("typing");
   });
 
-  it("hides the typing bubble while the agent compacts", () => {
-    const live = rowsFor(
-      [user("ask", 0, runA), command("ls", 1, runA), compaction("compact", 2, runA, true)],
-      { working: runA },
+  it("shows a model switch above the message that used it, once the new model did something", () => {
+    const runs = [run(runA, "opus"), run(runB, "gpt")];
+    const items = [
+      user("ask", 0, runA),
+      assistant("answer", 4, runA, "Done."),
+      user("next", 10, runB),
+    ];
+    expect(shape(rowsFor(items, { working: runB, runs }))).not.toContain("switch: gpt");
+    const rows = shape(
+      rowsFor([...items, command("ls", 11, runB, "ls", true)], { working: runB, runs }),
     );
-    expect(live.find((row) => row.kind === "chat-typing")).toMatchObject({ compacting: true });
-    expect(shape(live)).toContain("  context-compaction: compact");
+    expect(rows.indexOf("switch: gpt")).toBe(rows.indexOf("user: next") - 1);
+  });
+
+  it("folds everything a stopped turn did, then says you stopped it", () => {
+    const stop = {
+      ...base("stop", 40, runA),
+      type: "run_interrupt_result" as const,
+      message: "Stopped by user",
+    } as OrchestrationV2TurnItem;
+    const items = [
+      user("ask", 0, runA),
+      thought("think", 1, runA),
+      assistant("note", 2, runA, "I'll find the exact line first."),
+      command("ls", 3, runA),
+    ];
+    const latest = { runId: runA, start: 0, end: 40, status: "interrupted" as const };
+    expect(shape(rowsFor([...items, stop], { latest }))).toEqual([
+      "user: ask",
+      "line: Worked for 40s",
+      "event: stop",
+    ]);
+    // Words it was still writing are a message.
+    expect(
+      shape(rowsFor([...items, assistant("cut", 5, runA, "The line is"), stop], { latest })),
+    ).toEqual(["user: ask", "line: Worked for 5s", "answer: The line is", "event: stop"]);
+  });
+
+  it("marks where you left off above the first message you haven't seen", () => {
+    const items = [
+      user("ask", 0, runA),
+      command("ls", 1, runA),
+      assistant("answer", 4, runA, "Done."),
+    ];
+    const latest = { runId: runA, start: 0, end: 4 };
+    expect(shape(rowsFor(items, { latest, unread: { after: iso(2), before: iso(4) } }))).toEqual([
+      "user: ask",
+      "unread: 1",
+      "line: Worked for 4s",
+      "answer: Done.",
+    ]);
+    expect(
+      shape(rowsFor(items, { latest, unread: { after: iso(0), before: iso(2) } })),
+    ).not.toContain("unread: 1");
+  });
+
+  it("ends the work line at a compaction, live or done, and starts a new one after it", () => {
+    const before = [user("ask", 0, runA), command("ls", 1, runA)];
+    expect(
+      shape(rowsFor([...before, compaction("compact", 2, runA, true)], { working: runA })),
+    ).toEqual(["user: ask", "line: Worked for 2s", "context-compaction: compact"]);
+    const compacted = [...before, compaction("compact", 2, runA)];
+    expect(
+      shape(rowsFor([...compacted, command("more", 3, runA, "more", true)], { working: runA })),
+    ).toEqual([
+      "user: ask",
+      "line: Worked for 2s",
+      "context-compaction: compact",
+      "live: Working for",
+      "  work-live: live-activity-row",
+      "typing",
+    ]);
+    const settled = [...compacted, command("more", 3, runA), assistant("answer", 5, runA, "Done.")];
+    const latest = { runId: runA, start: 0, end: 5 };
+    expect(shape(rowsFor(settled, { latest }))).toEqual([
+      "user: ask",
+      "line: Worked for 2s",
+      "context-compaction: compact",
+      "line: Worked for 3s",
+      "answer: Done.",
+    ]);
+  });
+
+  it("finds the work line that hides an entry", () => {
+    const items = [
+      user("ask", 0, runA),
+      command("ls", 1, runA),
+      messageUser("tell", 2, runA, "Found it."),
+      command("fix", 3, runA),
+      assistant("answer", 6, runA, "Fixed."),
+    ];
+    const rows = rowsFor(items, { latest: { runId: runA, start: 0, end: 6 } });
+    const second = rows.filter((row) => row.kind === "turn-fold")[1]!;
+    const keys = chatFoldKeysByEntryId(
+      inputFor(items, { latest: { runId: runA, start: 0, end: 6 } }),
+      mSource,
+    );
+    expect(`turn-fold:${keys.get("fix")}`).toBe(second.id);
   });
 });

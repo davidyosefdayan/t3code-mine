@@ -1827,6 +1827,9 @@ export function summarizeT3ToolCalls(
           );
       break;
     }
+    case "stay-quiet":
+      label = done ? resolve(msg("Stayed quiet")) : resolve(msg("Tried to stay quiet"));
+      break;
     case "needs-you": {
       const count = selected.length;
       label = done

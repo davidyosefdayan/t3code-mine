@@ -1848,6 +1848,8 @@
       }
     ]
   ],
+  "5c939171b6a9c284": "Stayed quiet",
+  "0623cf10c05f6d89": "Tried to stay quiet",
   "237d6784f11f577c": [
     [
       "count",
@@ -9620,6 +9622,10 @@
       "v": "v"
     }
   ],
+  "2dfbd2d930c2f510": ["Effort changed to ", ["effort"]],
+  "b7ccf03c6d07eaf1": ["Switched to ", ["name"]],
+  "3203d2dcc023e2d1": "Moved to its own copy of the project",
+  "c6e7895b4cf454b5": ["Couldn't pass the conversation to ", ["agent"]],
   "bb5a5ea74c0d66a4": "Fast e Ultrafast não estão disponíveis com esta conexão do ChatGPT. Use um login existente do Codex CLI para as opções de velocidade que sua conta permite.",
   "5c0eb4217bb673bd": "Usando o plano do ChatGPT",
   "5ccdfad88d67abce": "Trilha da thread",
@@ -9669,6 +9675,16 @@
   "95021203628e2378": "Reverter arquivos também",
   "c1c9ebabaa960f8c": "Reverter e manter as alterações",
   "febf6f6fee5b8743": "O agente está trabalhando",
+  "740e3a543e1188e9": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " unread message"],
+        "other": [["count"], " unread messages"]
+      }
+    ]
+  ],
   "a1aa5adb2216d8b8": ["Aprovação de ", ["title"]],
   "a78c8455ab1af621": "Falha ao enviar a decisão de aprovação.",
   "3c3c80c2618f768d": [
@@ -11315,6 +11331,8 @@
   "576dfa37e05731fb": "Abrir fork",
   "1e18736c5a0b0c8f": ["em ", ["environment"]],
   "173bb3a942561a0e": "Nova sessão",
+  "2a6a3888441dbe6c": ["Moved here from ", ["machine"]],
+  "d81d275f6a0d8cf8": "Moved here from another machine",
   "e068ab7312d3a55a": "Transferência de contexto pendente",
   "50f167ba2a9765f4": "Transferência de contexto",
   "37c5c772522019f5": [
@@ -11405,8 +11423,17 @@
   "ca5397d714dca11e": [["name"], ", imagem com zoom"],
   "a94e7cc3467cdfec": "Clique para aumentar o zoom ou voltar ao ajuste. Faça pinça ou Ctrl+rolagem para dar zoom e role ou arraste para mover. Use Enter para alternar o zoom, mais ou menos para dar zoom e 0 para ajustar.",
   "9cdd66bcf2496b9b": ["Zoom de ", ["percent"], "%"],
+  "ae7e6676c5505e93": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Handled ", ["count"], " update quietly"],
+        "other": ["Handled ", ["count"], " updates quietly"]
+      }
+    ]
+  ],
   "0e4144a1fb4f4bd1": "Trabalhando há",
-  "f8fd74b6c67cc57c": "Trabalhou",
   "79f4f5308329d5ec": "A solicitação anterior pode ter começado. Abra a thread dela para verificar antes de enviar de novo.",
   "4cc80e7eebc431d7": ["Não foi possível iniciar ", ["model"]],
   "0c2408352fbf45df": "Falha ao enviar a mensagem.",
@@ -13203,6 +13230,10 @@
   "9fb98cdaf4b1fde3": "Carregando o vídeo",
   "98ee8f5ba993e3fd": "Reproduzir vídeo",
   "0d28925bafe62ee3": "Abrir original",
+  "7d5016e18f002572": "Forked to a new chat",
+  "3aa5c4c5ca66d242": "Forked from another chat",
+  "e46ec2036b8dd2a4": "the agent",
+  "77bc8568d7e9aba7": ["You stopped ", ["agent"]],
   "9dbc2a4add6ed9b7": "Baixar vídeo",
   "19a6b04527769b10": "Falta o conteúdo da data URL.",
   "b8c60be2df7aa20e": "Não foi possível decodificar esta mídia em linha.",

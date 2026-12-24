@@ -9663,6 +9663,184 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
       }),
   );
 
+  // Personal build: the SQL shell and the in-memory one must agree on what is quiet.
+  it.effect.each([
+    ["wrote to the user", { said: "The tests failed." }, false],
+    ["chose to stay quiet", { said: "Nothing to add.", handledQuietly: "Tests passed" }, true],
+    ["said nothing", {}, true],
+    [
+      "stayed quiet, then answered the user",
+      { said: "Here you go.", handledQuietly: "Tests passed", joined: true },
+      false,
+    ],
+  ] as const)("presents a background wake that %s only when it has news", ([name, wake, quiet]) =>
+    Effect.gen(function* () {
+      const projectionStore = yield* ProjectionStore.ProjectionStoreV2;
+      const now = yield* DateTime.now;
+      const at = (seconds: number) => DateTime.add(now, { seconds });
+      const key = `quiet-wake-${name.replaceAll(/\W+/g, "-")}`;
+      const threadId = ThreadId.make(`thread:${key}`);
+      yield* projectionStore.apply({
+        id: EventId.make(`event:${key}:thread`),
+        type: "thread.created",
+        threadId,
+        occurredAt: now,
+        payload: {
+          createdBy: "user",
+          creationSource: "web",
+          id: threadId,
+          projectId: ProjectId.make("project:quiet-wake"),
+          title: "Quiet wake",
+          providerInstanceId,
+          modelSelection,
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          branch: null,
+          worktreePath: null,
+          activeProviderThreadId: null,
+          lineage: { parentThreadId: null, relationshipToParent: null, rootThreadId: threadId },
+          forkedFrom: null,
+          createdAt: now,
+          updatedAt: now,
+          archivedAt: null,
+          settledOverride: null,
+          settledAt: null,
+          lastVisitedAt: now,
+          deletedAt: null,
+        },
+      });
+      let ordinal = 0;
+      const say = (
+        runId: RunId,
+        id: string,
+        role: "user" | "assistant",
+        text: string,
+        extra: { readonly handledQuietly?: string; readonly wake?: true } = {},
+      ) =>
+        Effect.gen(function* () {
+          const messageId = MessageId.make(`message:${key}:${id}`);
+          ordinal += 1;
+          const createdBy =
+            role === "user" && extra.wake === undefined ? ("user" as const) : ("agent" as const);
+          yield* projectionStore.apply({
+            id: EventId.make(`event:${key}:${id}`),
+            type: "message.updated",
+            threadId,
+            occurredAt: at(ordinal),
+            payload: {
+              createdBy,
+              creationSource: createdBy === "user" ? "web" : "server",
+              ...(extra.wake === undefined
+                ? {}
+                : {
+                    notification: {
+                      source: { kind: "command" as const },
+                      outcome: "completed" as const,
+                      summary: "Command finished",
+                    },
+                  }),
+              ...(extra.handledQuietly === undefined
+                ? {}
+                : { handledQuietly: extra.handledQuietly }),
+              id: messageId,
+              threadId,
+              runId,
+              nodeId: null,
+              role,
+              text,
+              attachments: [],
+              streaming: false,
+              createdAt: at(ordinal),
+              updatedAt: at(ordinal),
+            },
+          });
+          if (role === "user") return messageId;
+          yield* projectionStore.apply({
+            id: EventId.make(`event:${key}:${id}:item`),
+            type: "turn-item.updated",
+            threadId,
+            runId,
+            occurredAt: at(ordinal),
+            payload: {
+              id: TurnItemId.make(`item:${key}:${id}`),
+              threadId,
+              runId,
+              nodeId: null,
+              providerThreadId: null,
+              providerTurnId: null,
+              nativeItemRef: null,
+              parentItemId: null,
+              ordinal,
+              type: "assistant_message",
+              messageId,
+              text,
+              streaming: false,
+              status: "completed",
+              title: null,
+              startedAt: at(ordinal),
+              completedAt: at(ordinal),
+              updatedAt: at(ordinal),
+            },
+          });
+          return messageId;
+        });
+      const run = (runId: RunId, runOrdinal: number, userMessageId: MessageId) =>
+        projectionStore.apply({
+          id: EventId.make(`event:${key}:run-${runOrdinal}`),
+          type: "run.created",
+          threadId,
+          runId,
+          driver,
+          occurredAt: at(ordinal),
+          payload: {
+            id: runId,
+            threadId,
+            ordinal: runOrdinal,
+            providerInstanceId,
+            modelSelection,
+            providerThreadId: null,
+            userMessageId,
+            rootNodeId: null,
+            activeAttemptId: null,
+            status: "completed",
+            requestedAt: at(ordinal),
+            startedAt: at(ordinal),
+            completedAt: at(ordinal),
+            checkpointId: null,
+            contextHandoffId: null,
+          },
+        });
+      const asked = RunId.make(`run:${key}:asked`);
+      const woken = RunId.make(`run:${key}:woken`);
+      const question = yield* say(asked, "question", "user", "Fix it.");
+      yield* say(asked, "answer", "assistant", "Fixed; the tests are running.");
+      yield* run(asked, 1, question);
+      const update = yield* say(woken, "update", "user", "Command finished", {
+        wake: true,
+        ...("handledQuietly" in wake ? { handledQuietly: wake.handledQuietly } : {}),
+      });
+      if ("joined" in wake) yield* say(woken, "joined", "user", "How did it go?");
+      if ("said" in wake) yield* say(woken, "said", "assistant", wake.said);
+      yield* run(woken, 2, update);
+
+      const shells = [
+        (yield* projectionStore.getShellSnapshot()).threads.find(
+          (thread) => thread.id === threadId,
+        ),
+        ProjectionStore.threadShellFromProjection(
+          yield* projectionStore.getThreadProjection(threadId),
+        ),
+      ].map((shell) => ({
+        latestRunId: shell?.latestRunId,
+        preview: shell?.latestVisibleMessage?.text,
+      }));
+      const expected = quiet
+        ? { latestRunId: asked, preview: "Fixed; the tests are running." }
+        : { latestRunId: woken, preview: "said" in wake ? wake.said : undefined };
+      assert.deepStrictEqual(shells, [expected, expected]);
+    }),
+  );
+
   it.effect("keeps the shell on the turn a queued message was steered into", () =>
     Effect.gen(function* () {
       const projectionStore = yield* ProjectionStore.ProjectionStoreV2;

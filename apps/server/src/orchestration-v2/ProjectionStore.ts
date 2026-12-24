@@ -2514,7 +2514,12 @@ export function threadShellFromProjection(
     // transcript size and streaming deltas leave the shell unchanged.
     // Personal build: sidebar previews and turn-finished notifications need
     // the latest reply and the step the agent is on.
-    latestVisibleMessage: latestAssistantMessagePreview(projection),
+    latestVisibleMessage: latestAssistantMessagePreview(
+      projection,
+      new Set(
+        projection.runs.flatMap((run) => (isQuietWakeRunForShell(run, projection) ? [run.id] : [])),
+      ),
+    ),
     liveActivity: liveActivityForShell(
       projection.turnItems,
       projection.runs.filter(isActivityRunForShell),
@@ -2598,12 +2603,43 @@ function isSilentRunForShell(
   projection: Pick<OrchestrationV2ThreadProjection, "messages" | "turnItems">,
 ): boolean {
   return (
-    run.status !== "failed" &&
-    projection.messages.some(
-      (message) => message.id === run.userMessageId && idleCompactionOf(message) !== undefined,
-    ) &&
+    isQuietWakeRunForShell(run, projection) ||
+    (run.status !== "failed" &&
+      projection.messages.some(
+        (message) => message.id === run.userMessageId && idleCompactionOf(message) !== undefined,
+      ) &&
+      !projection.turnItems.some(
+        (item) => item.runId === run.id && item.type === "compaction" && item.status === "failed",
+      ))
+  );
+}
+
+/**
+ * Personal build: background work woke the agent and it wrote nothing to the user, by choice
+ * (`t3_stay_quiet`) or because it had nothing to say. Silent, so the thread keeps presenting its
+ * last real reply: unread, beeps, preview and order.
+ */
+function isQuietWakeRunForShell(
+  run: OrchestrationV2ThreadProjection["runs"][number],
+  projection: Pick<OrchestrationV2ThreadProjection, "messages" | "turnItems">,
+): boolean {
+  if (run.status !== "completed") return false;
+  const wake = projection.messages.find((message) => message.id === run.userMessageId);
+  if (wake?.notification === undefined && wake?.delegatedCompletion === undefined) return false;
+  const inRun = projection.messages.filter(
+    (message) => message.runId === run.id && message.id !== wake.id,
+  );
+  // Once the user joined the run, its reply is to them.
+  if (inRun.some((message) => message.createdBy === "user")) return false;
+  return (
+    (wake.handledQuietly !== undefined ||
+      !inRun.some((message) => message.text.trim() !== "" || message.attachments.length > 0)) &&
     !projection.turnItems.some(
-      (item) => item.runId === run.id && item.type === "compaction" && item.status === "failed",
+      (item) =>
+        item.runId === run.id &&
+        item.type === "dynamic_tool" &&
+        item.status === "completed" &&
+        isToolReply(item),
     )
   );
 }
@@ -11661,10 +11697,48 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
         )
       )`;
     };
+    // Personal build: mirrors isQuietWakeRunForShell, by the same markers as quietShellRunTools.
+    const isQuietWakeShellRun = (alias: string) => {
+      const run = sql.literal(alias);
+      return sql`(
+        ${run}.status = 'completed'
+        AND EXISTS (
+          SELECT 1 FROM orchestration_v2_projection_messages wake
+          WHERE wake.message_id = json_extract(${run}.payload_json, '$.userMessageId')
+            AND (
+              json_extract(wake.payload_json, '$.notification') IS NOT NULL
+              OR json_extract(wake.payload_json, '$.delegatedCompletion') IS NOT NULL
+            )
+            AND NOT EXISTS (
+              SELECT 1 FROM orchestration_v2_projection_messages said
+              WHERE said.run_id = ${run}.run_id
+                AND said.message_id <> wake.message_id
+                AND (
+                  json_extract(said.payload_json, '$.createdBy') = 'user'
+                  OR (
+                    json_extract(wake.payload_json, '$.handledQuietly') IS NULL
+                    AND (
+                      ${trimmedMessageText("said")} <> ''
+                      OR coalesce(json_array_length(said.payload_json, '$.attachments'), 0) > 0
+                    )
+                  )
+                )
+            )
+            AND NOT EXISTS (
+              SELECT 1 FROM orchestration_v2_projection_turn_items shown
+              WHERE shown.run_id = ${run}.run_id
+                AND shown.inline_work_output = 1
+                AND shown.type = 'dynamic_tool'
+                AND shown.status = 'completed'
+                AND (shown.payload_json LIKE '%sentMessage%' OR shown.payload_json LIKE '%htmlRender%')
+            )
+        )
+      )`;
+    };
     // Mirrors isSilentRunForShell.
     const isSilentShellRun = (alias: string) => {
       const run = sql.literal(alias);
-      return sql`(
+      return sql`(${isQuietWakeShellRun(alias)} OR (
         ${run}.status <> 'failed'
         AND EXISTS (
           SELECT 1 FROM orchestration_v2_projection_messages prompt
@@ -11676,7 +11750,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
             AND compaction.type = 'compaction'
             AND compaction.status = 'failed'
         )
-      )`;
+      ))`;
     };
     // The newest run not held or outlived before it started, matching latestUnheldRun.
     const presentedShellRunId = (threadId: Statement.Fragment) => sql`(
@@ -12010,7 +12084,8 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                     AND NOT EXISTS (
                       SELECT 1
                       FROM orchestration_v2_projection_runs r
-                      WHERE r.run_id = reply.run_id AND r.status = 'rolled_back'
+                      WHERE r.run_id = reply.run_id
+                        AND (r.status = 'rolled_back' OR ${isQuietWakeShellRun("r")})
                     )
                   ORDER BY reply.ordinal DESC, reply.turn_item_id DESC
                   LIMIT 1

@@ -11,6 +11,16 @@ const THEME_ROUTING = `- A user who asks by name to restyle T3 Code itself means
 const WIDGET_ROUTING = `- A widget for the user's own phone Home Screen: \`t3_widget_set\`, never widget code. Code only for a widget their project's app ships.
 `;
 
+// Personal build: every message is one the user has to read, and background work wakes agents often.
+const STAY_QUIET_ROUTING = `When an update from background work started your turn, their job isn't finished and the user has nothing new to do or decide, close with \`t3_stay_quiet\` in place of a message. Turns the user started always close with a message.`;
+
+/** Said again with each wake, after the update. */
+export const STAY_QUIET_REMINDER = `<stay_quiet>
+If their job isn't finished and this update gives the user nothing new to do or decide, close this turn with t3_stay_quiet in place of a message, even if you fixed something along the way or still need something you already asked them for. If a failure changes what they should do, or you can't fix it, tell them now.
+</stay_quiet>`;
+
+export const withStayQuietReminder = (text: string) => `${text}\n\n${STAY_QUIET_REMINDER}`;
+
 export interface T3CodeOrchestrationOptions {
   readonly themeRouting?: boolean;
   readonly widgetRouting?: boolean;
@@ -50,7 +60,8 @@ ${widgetRouting ? WIDGET_ROUTING : ""}${themeRouting ? THEME_ROUTING : ""}- ${
       ? `Asked by name to change what T3 Code's own sidebar thread rows show: \`t3_theme_set\` does that too`
       : `\`t3_theme_set\` also arranges T3 Code's own sidebar thread rows. Asked by name to change what they show: use it`
   }, never settings.json, and T3's source only when asked to edit it. Any other sidebar is the project's: edit its files.
-- T3 tools may load late. Try the name once before you call it absent.`,
+- T3 tools may load late. Try the name once before you call it absent.
+- ${STAY_QUIET_ROUTING}`,
   `### Visuals and preview
 
 - Answer data with a trend or comparison with a chart and show any visual asked for here: pass an HTML file or inline HTML to \`html_preview\`, then \`html_render\`. A screenshot file or text reply doesn't show it. Never start a server for it. Local images: absolute paths, unresized. Page tools write only on user request. Never use them to show results. An image to post, send or use elsewhere: a \`.png\` file path, never \`html_render\`.

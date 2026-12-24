@@ -36,13 +36,17 @@ export function truncateForShell(text: string, maxChars: number): string {
  * inherited from a fork parent are skipped, and skips streaming replies, so
  * the preview only changes when a reply completes.
  */
-export function latestAssistantMessagePreview(projection: {
-  readonly thread: Pick<
-    OrchestrationV2ThreadProjection["thread"],
-    "archivedAt" | "settledAt" | "settledOverride"
-  >;
-  readonly visibleTurnItems: OrchestrationV2ThreadProjection["visibleTurnItems"];
-}): OrchestrationV2LatestVisibleMessageSummary | null {
+export function latestAssistantMessagePreview(
+  projection: {
+    readonly thread: Pick<
+      OrchestrationV2ThreadProjection["thread"],
+      "archivedAt" | "settledAt" | "settledOverride"
+    >;
+    readonly visibleTurnItems: OrchestrationV2ThreadProjection["visibleTurnItems"];
+  },
+  /** Runs whose text was not for the user. */
+  quietRunIds: ReadonlySet<OrchestrationV2Run["id"]> = new Set(),
+): OrchestrationV2LatestVisibleMessageSummary | null {
   const { thread } = projection;
   if (thread.archivedAt !== null) return null;
   if (thread.settledAt !== null || thread.settledOverride === "settled") return null;
@@ -51,6 +55,7 @@ export function latestAssistantMessagePreview(projection: {
     if (row.visibility !== "local") continue;
     const item = row.item;
     if (item.type !== "assistant_message" || item.streaming) continue;
+    if (item.runId !== null && quietRunIds.has(item.runId)) continue;
     const preview = assistantMessagePreview(
       item.messageId,
       item.text,

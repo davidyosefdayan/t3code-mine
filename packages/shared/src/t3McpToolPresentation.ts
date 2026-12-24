@@ -98,8 +98,9 @@ export type T3McpToolSummaryAction =
   | "send-to-user"
   | "feedback"
   | "tool-search"
-  // Personal build: Needs you.
-  | "needs-you";
+  // Personal build: Needs you, and a turn the agent ended without a message.
+  | "needs-you"
+  | "stay-quiet";
 
 export interface T3McpToolDefinition {
   readonly displayName: string;
@@ -489,6 +490,7 @@ const T3_MCP_TOOL_DEFINITIONS = {
   html_render: tool(["Render", "Rendering", "Rendered", "an HTML page"], "html-render"),
   send_to_user: tool(["Send", "Sending", "Sent", "a message"], "send-to-user"),
   t3_needs_you: tool(["Update", "Updating", "Updated", "Needs you"], "needs-you"),
+  t3_stay_quiet: tool(["Stay", "Staying", "Stayed", "quiet"], "stay-quiet"),
   t3_feedback: tool(["Write", "Writing", "Wrote", "T3 feedback"], "feedback"),
   tool_search: tool(["Search", "Searching", "Searched", "T3 tools"], "tool-search"),
 } satisfies Record<string, T3McpToolDefinition>;

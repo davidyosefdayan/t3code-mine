@@ -3,6 +3,7 @@ import { ChevronDownIcon, ChevronUpIcon } from "lucide-react";
 import { WorkLogBlock } from "./WorkLog";
 import { use } from "react";
 import { V2LifecycleRow } from "./V2LifecycleRow";
+import { ChatLifecycleEvent } from "./ChatEventRows";
 import { FeedbackRequestCard } from "./FeedbackRequestCard";
 import { HandoffRequestCard } from "./HandoffRequestCard";
 import { LinkRequestCard } from "./LinkRequestCard";
@@ -82,6 +83,20 @@ export function V2EventTimelineRow({ row }: { row: Extract<TimelineRow, { kind: 
         environmentId={ctx.activeThreadEnvironmentId}
         item={item}
         visibility={visibility}
+      />
+    );
+  }
+  // Personal build: things that happened to the chat share one centered look.
+  if (ctx.chatStyle && ["run_interrupt_result", "handoff", "fork"].includes(item.type)) {
+    return (
+      <ChatLifecycleEvent
+        environmentId={ctx.activeThreadEnvironmentId}
+        item={item}
+        sender={row.sender ?? null}
+        onRetry={
+          retryRunId === null ? undefined : () => ctx.onRetryWorkspacePreparation?.(retryRunId)
+        }
+        onOpenThread={ctx.onOpenThread}
       />
     );
   }

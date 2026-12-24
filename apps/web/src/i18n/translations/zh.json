@@ -1631,6 +1631,8 @@
       }
     ]
   ],
+  "5c939171b6a9c284": "Stayed quiet",
+  "0623cf10c05f6d89": "Tried to stay quiet",
   "237d6784f11f577c": [
     [
       "count",
@@ -8771,6 +8773,10 @@
       "v": "v"
     }
   ],
+  "2dfbd2d930c2f510": ["Effort changed to ", ["effort"]],
+  "b7ccf03c6d07eaf1": ["Switched to ", ["name"]],
+  "3203d2dcc023e2d1": "Moved to its own copy of the project",
+  "c6e7895b4cf454b5": ["Couldn't pass the conversation to ", ["agent"]],
   "bb5a5ea74c0d66a4": "这个 ChatGPT 连接不支持快速和极速模式。如需使用账户支持的速度选项，请改用现有的 Codex CLI 登录。",
   "5c0eb4217bb673bd": "正在使用 ChatGPT 套餐",
   "5ccdfad88d67abce": "会话路径导航",
@@ -8821,6 +8827,16 @@
   "95021203628e2378": "同时还原文件",
   "c1c9ebabaa960f8c": "回退并保留更改",
   "febf6f6fee5b8743": "智能体正在工作",
+  "740e3a543e1188e9": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " unread message"],
+        "other": [["count"], " unread messages"]
+      }
+    ]
+  ],
   "a1aa5adb2216d8b8": ["来自 ", ["title"], " 的审批"],
   "a78c8455ab1af621": "无法提交审批决定。",
   "3c3c80c2618f768d": [
@@ -10410,6 +10426,8 @@
   "576dfa37e05731fb": "打开分叉",
   "1e18736c5a0b0c8f": ["位于 ", ["environment"]],
   "173bb3a942561a0e": "全新上下文",
+  "2a6a3888441dbe6c": ["Moved here from ", ["machine"]],
+  "d81d275f6a0d8cf8": "Moved here from another machine",
   "e068ab7312d3a55a": "上下文交接待处理",
   "50f167ba2a9765f4": "上下文交接",
   "37c5c772522019f5": [
@@ -10496,8 +10514,17 @@
   "ca5397d714dca11e": [["name"], "，可缩放图片"],
   "a94e7cc3467cdfec": "点击放大或恢复适应窗口。双指捏合或按住 Ctrl 滚动可缩放，滚动或拖动可平移。按 Enter 切换缩放，按加号或减号缩放，按 0 适应窗口。",
   "9cdd66bcf2496b9b": ["缩放 ", ["percent"], "%"],
+  "ae7e6676c5505e93": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Handled ", ["count"], " update quietly"],
+        "other": ["Handled ", ["count"], " updates quietly"]
+      }
+    ]
+  ],
   "0e4144a1fb4f4bd1": "已工作",
-  "f8fd74b6c67cc57c": "已工作",
   "79f4f5308329d5ec": "上一次请求可能已经开始。请先打开它的会话确认，再重新发送。",
   "4cc80e7eebc431d7": ["无法启动 ", ["model"]],
   "0c2408352fbf45df": "无法发送消息。",
@@ -12184,6 +12211,10 @@
   "9fb98cdaf4b1fde3": "正在加载视频",
   "98ee8f5ba993e3fd": "播放视频",
   "0d28925bafe62ee3": "打开原始链接",
+  "7d5016e18f002572": "Forked to a new chat",
+  "3aa5c4c5ca66d242": "Forked from another chat",
+  "e46ec2036b8dd2a4": "the agent",
+  "77bc8568d7e9aba7": ["You stopped ", ["agent"]],
   "9dbc2a4add6ed9b7": "下载视频",
   "19a6b04527769b10": "缺少 data URL 数据。",
   "b8c60be2df7aa20e": "无法解码此内嵌媒体。",

@@ -1847,6 +1847,7 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
         tools: {
           send_to_user: { approval_mode: "approve" },
           t3_needs_you: { approval_mode: "approve" },
+          t3_stay_quiet: { approval_mode: "approve" },
         },
       });
       assert.deepEqual(config["mcp_servers.t3-code-direct"], {

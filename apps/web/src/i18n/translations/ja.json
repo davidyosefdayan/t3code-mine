@@ -1705,6 +1705,8 @@
       }
     ]
   ],
+  "5c939171b6a9c284": "Stayed quiet",
+  "0623cf10c05f6d89": "Tried to stay quiet",
   "237d6784f11f577c": [
     [
       "count",
@@ -9081,6 +9083,10 @@
     " ",
     "に切り替え"
   ],
+  "2dfbd2d930c2f510": ["Effort changed to ", ["effort"]],
+  "b7ccf03c6d07eaf1": ["Switched to ", ["name"]],
+  "3203d2dcc023e2d1": "Moved to its own copy of the project",
+  "c6e7895b4cf454b5": ["Couldn't pass the conversation to ", ["agent"]],
   "bb5a5ea74c0d66a4": "この ChatGPT 接続では高速と超高速を利用できません。アカウントで利用できる速度オプションを使うには、既存の Codex CLI ログインを使用してください。",
   "5c0eb4217bb673bd": "ChatGPT プランを使用中",
   "5ccdfad88d67abce": "スレッドのパンくずリスト",
@@ -9128,6 +9134,16 @@
   "95021203628e2378": "ファイルも元に戻す",
   "c1c9ebabaa960f8c": "巻き戻して変更を保持",
   "febf6f6fee5b8743": "エージェントが作業中",
+  "740e3a543e1188e9": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " unread message"],
+        "other": [["count"], " unread messages"]
+      }
+    ]
+  ],
   "a1aa5adb2216d8b8": [["title"], " からの承認"],
   "a78c8455ab1af621": "承認の判断を送信できませんでした。",
   "3c3c80c2618f768d": [
@@ -10766,6 +10782,8 @@
   "576dfa37e05731fb": "フォークを開く",
   "1e18736c5a0b0c8f": [["environment"], " 上"],
   "173bb3a942561a0e": "新しいセッション",
+  "2a6a3888441dbe6c": ["Moved here from ", ["machine"]],
+  "d81d275f6a0d8cf8": "Moved here from another machine",
   "e068ab7312d3a55a": "コンテキストの引き継ぎを保留中",
   "50f167ba2a9765f4": "コンテキストの引き継ぎ",
   "37c5c772522019f5": [
@@ -10855,8 +10873,17 @@
   "ca5397d714dca11e": [["name"], "、ズーム可能な画像"],
   "a94e7cc3467cdfec": "クリックで拡大、またはウィンドウに合わせて表示に戻します。ピンチまたは Ctrl+スクロールでズーム、スクロールまたはドラッグでパンします。Enter でズームを切り替え、+ / - でズーム、0 でウィンドウに合わせます。",
   "9cdd66bcf2496b9b": [["percent"], "% ズーム"],
+  "ae7e6676c5505e93": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Handled ", ["count"], " update quietly"],
+        "other": ["Handled ", ["count"], " updates quietly"]
+      }
+    ]
+  ],
   "0e4144a1fb4f4bd1": "作業中",
-  "f8fd74b6c67cc57c": "作業時間",
   "79f4f5308329d5ec": "前のリクエストが開始されている可能性があります。もう一度送信する前に、そのスレッドを開いて確認してください。",
   "4cc80e7eebc431d7": [["model"], " を開始できませんでした"],
   "0c2408352fbf45df": "メッセージを送信できませんでした。",
@@ -12600,6 +12627,10 @@
   "9fb98cdaf4b1fde3": "動画を読み込んでいます",
   "98ee8f5ba993e3fd": "動画を再生",
   "0d28925bafe62ee3": "元のファイルを開く",
+  "7d5016e18f002572": "Forked to a new chat",
+  "3aa5c4c5ca66d242": "Forked from another chat",
+  "e46ec2036b8dd2a4": "the agent",
+  "77bc8568d7e9aba7": ["You stopped ", ["agent"]],
   "9dbc2a4add6ed9b7": "動画をダウンロード",
   "19a6b04527769b10": "データ URL のペイロードがありません。",
   "b8c60be2df7aa20e": "このインラインメディアをデコードできませんでした。",

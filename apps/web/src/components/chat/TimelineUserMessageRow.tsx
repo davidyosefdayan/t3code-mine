@@ -44,6 +44,7 @@ import {
   CalendarClockIcon,
   ChevronDownIcon,
   DownloadIcon,
+  EraserIcon,
   EyeIcon,
   type LucideIcon,
   MessagesSquareIcon,
@@ -67,6 +68,7 @@ import {
   SNAP_SHOT_ATTACHMENT_FRAME_CLASS,
   SnapShotAttachmentDetails,
 } from "./SnapShotAttachmentDetails";
+import { ChatEvent } from "./ChatEventRows";
 import { GuestMessageName, guestBubbleClassName } from "./guestMessageStyle";
 import { MessageCopyButton } from "./MessageCopyButton";
 import { promptLinkFor } from "../promptLinks/copyPromptLink";
@@ -114,7 +116,6 @@ import {
   userMessageFileLabel,
 } from "./TimelineUserMessageRow.logic";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
-import { isUnreadSteerMessage } from "./chatTimelineRows";
 
 // Drawn inside the media so dark screenshots keep an edge on the dark background.
 const MEDIA_EDGE_CLASS_NAME =
@@ -392,9 +393,14 @@ function UserVideoAttachment({
 
 export function UserMessageRow({ row }: { row: Extract<TimelineRow, { kind: "message" }> }) {
   const ctx = use(TimelineRowCtx);
+  const gt = useGT();
   const item = row.projectedItem?.item;
   const modelSwitch = item?.type === "user_message" ? item.modelSwitch : undefined;
-  const note = useModelSwitchNote(ctx.activeThreadEnvironmentId, modelSwitch);
+  // Personal build: the chat layout shows the switch as its own update above the message.
+  const note = useModelSwitchNote(
+    ctx.activeThreadEnvironmentId,
+    ctx.chatStyle ? undefined : modelSwitch,
+  );
   const specialRow =
     ctx.workflowOpening?.messageId === row.message.id ? (
       <WorkflowOpeningBlock
@@ -412,7 +418,15 @@ export function UserMessageRow({ row }: { row: Extract<TimelineRow, { kind: "mes
     ) : null;
   return (
     <>
-      {item?.type === "user_message" && item.freshContext ? <FreshSessionRow /> : null}
+      {item?.type === "user_message" && item.freshContext ? (
+        ctx.chatStyle ? (
+          <div className="pb-4">
+            <ChatEvent icon={EraserIcon}>{gt`New session`}</ChatEvent>
+          </div>
+        ) : (
+          <FreshSessionRow />
+        )
+      ) : null}
       {specialRow ? (
         <>
           {specialRow}
@@ -449,6 +463,15 @@ function ThreadMovedRow(props: {
     </span>
   );
   const arrives = to !== null && to.environmentId !== from?.environmentId ? to : null;
+  if (use(TimelineRowCtx).chatStyle) {
+    return (
+      <ChatEvent icon={MonitorUpIcon}>
+        {from
+          ? gt`Moved here from ${{ machine: from.label }}`
+          : gt`Moved here from another machine`}
+      </ChatEvent>
+    );
+  }
   return (
     <TimelineSystemDivider
       icon={MonitorUpIcon}
@@ -1138,6 +1161,7 @@ function UserTimelineRow({
         {messageActions}
       </div>
     ) : null;
+  const unreadSteer = row.unreadSteer === true || row.projectedItem?.item.status === "pending";
   return (
     <div
       className="group @container flex flex-col items-end gap-1"
@@ -1160,10 +1184,7 @@ function UserTimelineRow({
       {(row.message.inputIntent === "steer" ||
         row.message.inputIntent === "promoted_queued_to_steer") &&
       !row.continuesSteer ? (
-        <UserMessageIntentMarker
-          intent={row.message.inputIntent}
-          unread={isUnreadSteerMessage(row.message, row.projectedItem?.item.status)}
-        />
+        <UserMessageIntentMarker intent={row.message.inputIntent} unread={unreadSteer} />
       ) : null}
       {mediaAboveText ? (
         <div className="flex max-w-[80%] justify-end">
@@ -1200,7 +1221,7 @@ function UserTimelineRow({
             ? cn(
                 // A steer the agent has not read yet is a dashed outline in the bubble color,
                 // and fills in once the agent reads it.
-                isUnreadSteerMessage(row.message, row.projectedItem?.item.status)
+                unreadSteer
                   ? "rounded-2xl rounded-br-md border-2 border-dashed border-(--message-action) px-4 py-2.5 text-(--message-action)"
                   : USER_BUBBLE_CLASS_NAME,
                 (mediaAboveText || filesAboveText || row.groupedWithPrevious) && "rounded-tr-md",

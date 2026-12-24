@@ -1,173 +1,125 @@
-// Personal build: the chat-style conversation as a small pass over upstream's rows,
-// so its folds and the "Tool calls in chat" setting apply. send_to_user calls become
-// messages, a turn's last text is its answer bubble, and a working turn shows upstream's
-// live steps on a rail under a "Working for" line, above a typing bubble.
-import { workEntryMessageToUserText } from "./messageToUser";
-import { MessageId, RunId } from "@t3tools/contracts";
+// Personal build: the chat-style conversation. Everything in it is one of four things: a message,
+// the work behind the message under it, something that happened to the chat (centered), or what is
+// going on right now (at the end, gone when it is over). chatTimelineModel.ts decides which; this
+// lays them out over upstream's rows, so its grouping and "Tool calls in chat" setting apply.
+import { type RunAttemptId, type RunId } from "@t3tools/contracts";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
-import { msg, mSource } from "gt-react";
-import { type MessageResolver } from "../../i18n/messages";
+import { resolveT3McpToolId } from "@t3tools/shared/t3McpToolPresentation";
+import { msg, mSource, part, plural } from "gt-react";
 
-import { type TimelineEntry, type WorkLogEntry } from "../../session-logic";
+import { type MessageResolver } from "../../i18n/messages";
+import {
+  attachedWorkEntry,
+  chatStepKind,
+  deriveChatModel,
+  isWorktreeMoveNote,
+  quietStatusOf,
+  type ChatRun,
+  type ChatSender,
+  type ChatSlot,
+  type ChatStepKind,
+  type ChatStretch,
+  type ChatTimelineRowsInput,
+} from "./chatTimelineModel";
 import {
   deriveMessagesTimelineRows,
-  deriveTerminalAssistantMessageIds,
-  deriveUnsettledRunId,
   groupOwnUserMessage,
-  MESSAGE_TO_USER_ID_PREFIX,
-  timelineTurnFoldRunIdsByEntryId,
+  timelineRowHistoryEndOrdinal,
   type MessagesTimelineRow,
-  type MessagesTimelineRowsInput,
 } from "./MessagesTimeline.logic";
 
-import type { ChatMessage } from "../../types";
+export { type ChatTimelineRowsInput } from "./chatTimelineModel";
 
 type Row = MessagesTimelineRow;
-
-export type ChatTimelineRowsInput = MessagesTimelineRowsInput;
+type MessageRow = Extract<Row, { kind: "message" }>;
 
 export const CHAT_TYPING_ROW_ID = "chat-typing-row";
+const CHAT_UNREAD_ROW_ID = "chat-unread-row";
 
-/**
- * A steer the agent hasn't read: pending on the server, or just sent and not yet there (only a
- * message still on its way has no run), so it never flashes filled before turning dashed.
- */
-export function isUnreadSteerMessage(
-  message: Pick<ChatMessage, "role" | "inputIntent" | "runId">,
-  status: string | undefined,
-): boolean {
-  return (
-    message.role === "user" &&
-    (message.inputIntent === "steer" || message.inputIntent === "promoted_queued_to_steer") &&
-    (status === "pending" || (status === undefined && message.runId === null))
-  );
+/** The rows upstream drew for one slot. */
+interface SlotRows {
+  readonly rows: Row[];
+  /** Rows that follow the slot whatever happens to its work, such as a worktree's setup card. */
+  readonly after: Row[];
+  agents: Extract<Row, { kind: "turn-fold" }>["agents"];
 }
 
-function isUnreadSteer(row: Row): boolean {
-  return (
-    row.kind === "message" && isUnreadSteerMessage(row.message, row.projectedItem?.item.status)
-  );
+/** The entry a row starts at: upstream derives its ids from it. */
+function rowEntryId(row: Row): string {
+  if (row.kind === "work-live") return row.groupId.replace(/^work-group:/u, "");
+  return row.id
+    .replace(/^(?:work-toggle|work-live):/u, "")
+    .replace(/^work-group:(.*):(?:details|viewed-images)$/u, "$1");
 }
 
-function isChatEventEntry(entry: WorkLogEntry): boolean {
-  return entry.itemType === "notification" || entry.itemType === "system_notice";
+function withAttachedWakes(row: Row): Row {
+  if (row.kind !== "work") return row;
+  const groupedEntries = row.groupedEntries.map(attachedWorkEntry);
+  return groupedEntries.every((entry, index) => entry === row.groupedEntries[index])
+    ? row
+    : { ...row, groupedEntries };
 }
 
-/** A single notice or notification, which reads as its own event row, never a step. */
-function isChatEventRow(row: Row): boolean {
-  if (row.kind !== "work" || row.groupedEntries.length !== 1) return false;
-  const [entry] = row.groupedEntries;
-  return entry !== undefined && isChatEventEntry(entry);
-}
-
-/** How long a working stretch ran before you sent a message mid-turn. */
-function stretchDuration(startIso: string | null, endIso: string, resolve: MessageResolver) {
-  const ms = Date.parse(endIso) - Date.parse(startIso ?? "");
-  if (!Number.isFinite(ms)) return null;
-  const seconds = Math.max(0, Math.floor(ms / 1000));
-  return seconds < 60 ? resolve(msg`${{ seconds }}s`) : formatDuration(seconds * 1000, resolve);
-}
-
-const messagesToUser = new WeakMap<TimelineEntry, TimelineEntry>();
-
-/** The agent's send_to_user calls, as the agent speaking. */
-function withMessagesToUser(entries: ReadonlyArray<TimelineEntry>): ReadonlyArray<TimelineEntry> {
-  return entries.map((entry) => {
-    if (entry.kind !== "work" && entry.kind !== "sent-message") return entry;
-    const cached = messagesToUser.get(entry);
-    if (cached) return cached;
-    // Upstream turns a finished send_to_user call into a sent-message entry.
-    const text = entry.kind === "work" ? workEntryMessageToUserText(entry.entry) : entry.text;
-    if (text === null) return entry;
-    const callId = entry.kind === "work" ? (entry.entry.toolCallId ?? entry.id) : entry.id;
-    const message: TimelineEntry = {
-      id: entry.id,
-      kind: "message",
-      createdAt: entry.createdAt,
-      ...(entry.attempt === undefined ? {} : { attempt: entry.attempt }),
-      message: {
-        id: MessageId.make(`${MESSAGE_TO_USER_ID_PREFIX}${callId}`),
-        role: "assistant",
-        text,
-        runId: (entry.kind === "work" ? entry.entry.runId : entry.runId) ?? null,
-        streaming: false,
-        createdAt: entry.createdAt,
-        updatedAt: entry.createdAt,
-      },
-    };
-    messagesToUser.set(entry, message);
-    return message;
-  });
-}
-
-/** A turn's last text is its answer, unless its own run is still working. */
-function chatAnswers(input: ChatTimelineRowsInput, entries: ReadonlyArray<TimelineEntry>) {
-  const unsettledRunId = deriveUnsettledRunId(input.latestRun ?? null, input.runningRunId ?? null);
-  const runlessActive = input.isWorking && input.runlessWorkActive === true;
-  const terminalIds = deriveTerminalAssistantMessageIds(entries);
-  const isAnswer = (message: { id: MessageId; runId: RunId | null }) =>
-    terminalIds.has(message.id) &&
-    (message.runId === null
-      ? !runlessActive
-      : !input.isWorking || message.runId !== unsettledRunId);
-  return { terminalIds, isAnswer };
-}
-
-/**
- * What the agent last said before a steer it read: Claude and Codex read a steer between
- * steps, so that message was finished and the agent saw all of it. It reads as a reply.
- * An unread steer only sits where it was sent; the line before it ("Retrying:") is still
- * mid-step, so it stays a step.
- */
-function repliesBeforeSteers(entries: ReadonlyArray<TimelineEntry>): ReadonlySet<string> {
-  const ids = new Set<string>();
-  let lastReply: string | null = null;
-  for (const entry of entries) {
-    if (entry.kind === "work" && entry.entry.itemType === "reasoning") continue;
-    if (
-      entry.kind === "message" &&
-      isUnreadSteerMessage(entry.message, entry.projectedItem?.item.status)
-    )
-      continue;
-    if (entry.kind === "message" && entry.message.role === "assistant") {
-      lastReply = entry.message.text.trimEnd().endsWith(":") ? null : entry.message.id;
-      continue;
+function rowStepKind(
+  row: Row,
+  entryKind: ChatStepKind | undefined,
+  summarizedIds: ReadonlySet<string>,
+): ChatStepKind {
+  switch (row.kind) {
+    case "event": {
+      if (summarizedIds.has(row.id)) return "step";
+      const { item } = row.projectedItem;
+      // Upstream keeps a small batch of agents in view while any of them runs.
+      if (item.type === "subagent" && entryKind === "step") {
+        const agents = row.subagents ?? [row.projectedItem];
+        const running = agents.some(
+          (agent) =>
+            agent.item.type === "subagent" &&
+            (agent.item.status === "running" ||
+              agent.item.status === "pending" ||
+              agent.item.status === "waiting" ||
+              agent.item.status === "failed"),
+        );
+        return running && agents.length <= 3 ? "stays" : "step";
+      }
+      return entryKind ?? "card";
     }
-    if (
-      lastReply !== null &&
-      entry.kind === "message" &&
-      entry.message.role === "user" &&
-      (entry.message.inputIntent === "steer" ||
-        entry.message.inputIntent === "promoted_queued_to_steer")
-    )
-      ids.add(lastReply);
-    lastReply = null;
+    case "work":
+      return row.isExpandedToolGroup || summarizedIds.has(row.id) ? "step" : (entryKind ?? "step");
+    case "message":
+    case "thinking":
+    case "work-live":
+    case "work-toggle":
+    case "viewed-images":
+      return "step";
+    default:
+      return "card";
   }
-  return ids;
 }
 
-function isMessageToUser(row: Extract<Row, { kind: "message" }>): boolean {
-  return row.message.id.startsWith(MESSAGE_TO_USER_ID_PREFIX);
+function stretchDuration(stretch: ChatStretch, resolve: MessageResolver): string | null {
+  const ms = Date.parse(stretch.endedAt) - Date.parse(stretch.startedAt);
+  return Number.isFinite(ms) ? formatDuration(Math.max(0, ms), resolve) : null;
 }
 
-/** Errors, events, questions and waiting approvals stay in view when the live steps fold. */
-function staysBesideLiveSteps(row: Extract<Row, { kind: "work" }>, input: ChatTimelineRowsInput) {
-  return row.groupedEntries.some((entry) => {
-    const item = entry.projectedItem?.item;
-    return (
-      isChatEventEntry(entry) ||
-      entry.tone === "error" ||
-      entry.sourceActivityKind === "runtime.error" ||
-      entry.itemType === "error" ||
-      entry.itemType === "thread_created" ||
-      entry.questionAnswer !== undefined ||
-      (item?.type === "approval_request" &&
-        input.pendingApprovalRequestIds?.has(item.requestId) === true)
+function workLabel(stretch: ChatStretch, resolve: MessageResolver): string {
+  const count = stretch.quietUpdates;
+  if (count > 0) {
+    return resolve(
+      msg`${plural(
+        { count },
+        {
+          one: part`Handled ${{ count }} update quietly`,
+          other: part`Handled ${{ count }} updates quietly`,
+        },
+      )}`,
     );
-  });
+  }
+  const duration = stretchDuration(stretch, resolve);
+  return duration ? resolve(msg`Worked for ${{ duration }}`) : resolve(msg("Worked"));
 }
 
-function asBubble(row: Extract<Row, { kind: "message" }>, chat: "answer" | "to-user"): Row {
+function asBubble(row: MessageRow, chat: "answer" | "to-user"): Row {
   return {
     ...row,
     chat,
@@ -177,206 +129,401 @@ function asBubble(row: Extract<Row, { kind: "message" }>, chat: "answer" | "to-u
   };
 }
 
-/** Rows a "Worked for" fold shows when opened, so they sit on its rail. */
-function openedFoldRowIds(
-  rows: ReadonlyArray<Row>,
-  input: ChatTimelineRowsInput,
-  resolve: MessageResolver,
-) {
-  const openRunIds = new Set(
-    rows.flatMap((row) => (row.kind === "turn-fold" && row.expanded ? [row.runId] : [])),
-  );
-  if (openRunIds.size === 0) return null;
-  const foldByEntryId = timelineTurnFoldRunIdsByEntryId(input, resolve);
-  const ids = new Set<string>();
-  for (const row of rows) {
-    const entryId = row.id
-      .replace(/^work-toggle:/u, "")
-      .replace(/^work-group:(.*):details$/u, "$1");
-    const runId = foldByEntryId.get(entryId);
-    if (runId !== undefined && openRunIds.has(runId)) ids.add(row.id);
-  }
-  return ids;
+function isQuietTool(row: Row): boolean {
+  if (row.kind !== "work" || row.groupedEntries.length !== 1) return false;
+  const item = row.groupedEntries[0]?.projectedItem?.item;
+  return item?.type === "dynamic_tool" && resolveT3McpToolId(item.toolName) === "t3_stay_quiet";
 }
 
-/**
- * Upstream's rows with the chat's look. While a turn works, upstream's "Working for"
- * row becomes a line you can fold, open at first; its live steps sit on a rail under
- * it. Once the answer lands, upstream folds the turn into "Worked for" as usual.
- */
+function ranSomething(run: ChatRun, slots: ReadonlyArray<ChatSlot>, input: ChatTimelineRowsInput) {
+  return slots.some(
+    (slot) =>
+      slot.run === run &&
+      (slot.kind === "bubble" ||
+        (slot.kind === "stretch" &&
+          slot.entries.some((entry) => {
+            if (entry.kind === "message") return entry.message.role === "assistant";
+            const kind = chatStepKind(entry, input);
+            return kind !== "hidden";
+          }))),
+  );
+}
+
 export function deriveChatTimelineRows(
-  rawInput: ChatTimelineRowsInput,
+  input: ChatTimelineRowsInput,
   resolve: MessageResolver = mSource,
 ): Row[] {
-  const input = { ...rawInput, timelineEntries: withMessagesToUser(rawInput.timelineEntries) };
-  const upstreamRows = deriveMessagesTimelineRows(input, resolve);
-  const zen = input.toolCallVisibility === "zen";
-  const { terminalIds, isAnswer } = chatAnswers(input, input.timelineEntries);
-  const beforeSteer = repliesBeforeSteers(input.timelineEntries);
-  const onRail = openedFoldRowIds(upstreamRows, input, resolve);
-  const unsettledRunId = deriveUnsettledRunId(input.latestRun ?? null, input.runningRunId ?? null);
-  const workingIndex = input.isWorking
-    ? upstreamRows.findIndex((row) => row.kind === "working")
-    : -1;
-  // Upstream starts the live part after the turn's latest notice ("Delegated task finished"),
-  // so a notice mid-turn dropped everything before it off the rail. The live turn starts at
-  // your message that started the running run; a run with none (a wake) keeps upstream's start.
-  const turnStartIndex = upstreamRows.findLastIndex(
-    (row) =>
-      row.kind === "message" &&
-      row.message.role === "user" &&
-      row.message.inputIntent !== "steer" &&
-      row.message.inputIntent !== "promoted_queued_to_steer",
-  );
-  const turnStart = upstreamRows[turnStartIndex];
-  const liveStart =
-    workingIndex >= 0 &&
-    unsettledRunId !== null &&
-    turnStart?.kind === "message" &&
-    turnStart.message.runId === unsettledRunId &&
-    turnStartIndex + 1 < workingIndex
-      ? turnStartIndex + 1
-      : workingIndex;
-  // Each turn's live steps start open; the set records a fold you closed.
-  const workRowId = `chat-work:${unsettledRunId ?? "runless"}`;
-  const isOpen = (id: string) => !(input.expandedWorkGroupIds?.has(id) ?? false);
-  let stepsOpen = isOpen(workRowId);
-  // A message you send mid-turn ends one working stretch; the agent's reply to it starts the next.
-  let stretchIndex = -1;
+  const model = deriveChatModel(input, resolve);
+  const { slots } = model;
+  // Upstream lays out every step, and pushStretch folds them: its own folds are per run, not per
+  // stretch of work.
+  const expandedRunIds = new Set<RunId>();
+  const expandedAttemptIds = new Set<RunAttemptId>();
+  const slotByEntryId = new Map<string, number>();
+  const slotByFoldKey = new Map<string, number>();
+  for (const [index, slot] of slots.entries()) {
+    expandedRunIds.add(slot.run.key as RunId);
+    if (slot.kind !== "stretch") {
+      slotByEntryId.set(slot.entry.id, index);
+      if (slot.kind === "user") {
+        expandedRunIds.add(`${slot.run.key}:steer:${slot.entry.id}` as RunId);
+      }
+      continue;
+    }
+    for (const entry of slot.entries) {
+      slotByEntryId.set(entry.id, index);
+      if (entry.attempt?.status === "superseded") expandedAttemptIds.add(entry.attempt.id);
+    }
+    if (!slotByFoldKey.has(slot.run.key)) slotByFoldKey.set(slot.run.key, index);
+    slotByFoldKey.set(slot.key, index);
+  }
 
-  const rows: Row[] = [];
-  let compacting = false;
-  // The turn's "Working for" or "Worked for" line; notices after it move above it.
-  let turnHeaderIndex = -1;
-  // A steer the agent hasn't read waits at the bottom, like a queued message; once read
-  // it takes its place in the turn.
+  const upstreamRows = deriveMessagesTimelineRows(
+    {
+      ...input,
+      timelineEntries: model.entries,
+      expandedRunIds,
+      expandedAttemptIds,
+    },
+    resolve,
+  );
+
+  const bySlot: SlotRows[] = slots.map(() => ({
+    rows: [],
+    after: [],
+    agents: undefined,
+  }));
+  const liveSlot = slots.findLastIndex((slot) => slot.kind === "stretch" && slot.live);
+  const summarizedIds = new Set(
+    upstreamRows.flatMap((row) =>
+      row.kind === "event" && row.resourceSummary ? [row.id.replace(/^summary:/u, "")] : [],
+    ),
+  );
+  const leading: Row[] = [];
   const unreadSteers: Row[] = [];
-  for (const [index, row] of upstreamRows.entries()) {
-    // The bubble carries its own meta row.
-    if (row.kind === "assistant-meta") continue;
-    if (row.kind === "message" && row.message.role === "user") turnHeaderIndex = -1;
-    if (row.kind === "turn-fold") turnHeaderIndex = rows.length;
-    const inLiveTurn = liveStart >= 0 && index >= liveStart;
-    if (inLiveTurn && isUnreadSteer(row)) {
-      // Its own key: once read it is a new row in its place, not this one moved. The list
-      // keeps rows by key, and a keyed row jumping up drew both copies, one over the other.
-      unreadSteers.push({ ...row, id: `${row.id}:waiting` });
-      continue;
-    }
-    const working = upstreamRows[workingIndex];
-    if (index === liveStart && working?.kind === "working") {
-      stretchIndex = rows.length;
-      turnHeaderIndex = rows.length;
-      rows.push({
-        kind: "chat-work",
-        id: workRowId,
-        createdAt: working.createdAt,
-        label: resolve(msg("Working for")),
-        expanded: stepsOpen,
-        compacting: working.compacting === true,
-      });
-      if (row.kind === "working") continue;
-    }
-    if (inLiveTurn && row.kind === "working") continue;
-    if (inLiveTurn && row.kind === "context-compaction" && row.active) compacting = true;
-    if (row.kind === "message" && row.message.role === "assistant") {
-      if (isMessageToUser(row)) {
-        rows.push(asBubble(row, "to-user"));
-      } else if (
-        zen ||
-        beforeSteer.has(row.message.id) ||
-        (inLiveTurn ? isAnswer(row.message) : terminalIds.has(row.message.id))
-      ) {
-        rows.push(asBubble(row, "answer"));
-      } else if (inLiveTurn) {
-        if (stepsOpen) rows.push({ ...row, chatStep: true });
-      } else {
-        rows.push(onRail?.has(row.id) ? { ...row, chatStep: true } : row);
+  let current = -1;
+  for (const row of upstreamRows) {
+    switch (row.kind) {
+      // The bubble carries its own meta row.
+      case "assistant-meta":
+        continue;
+      case "working": {
+        // Compacting holds the turn back, so it is an event, not the agent's work.
+        if (!row.compacting) continue;
+        bySlot.at(-1)?.rows.push({
+          kind: "context-compaction",
+          id: "chat-compacting-row",
+          createdAt: row.createdAt ?? input.activeTurnStartedAt ?? new Date(0).toISOString(),
+          label: resolve(msg("Compacting context")),
+          tokenCounts: null,
+          active: true,
+        });
+        continue;
       }
-      continue;
-    }
-    if (inLiveTurn && stretchIndex >= 0 && row.kind === "message" && row.message.role === "user") {
-      const stretch = rows[stretchIndex];
-      // A stretch with nothing in it (you sent two messages in a row) shows no line at all.
-      if (stretch?.kind === "chat-work" && stretchIndex === rows.length - 1) {
-        rows.pop();
-      } else if (stretch?.kind === "chat-work") {
-        rows[stretchIndex] = {
-          ...stretch,
-          label: resolve(msg("Worked for")),
-          duration: stretchDuration(stretch.createdAt, row.message.createdAt, resolve),
-        };
-      }
-      rows.push(row);
-      const id = `${workRowId}:${row.message.id}`;
-      stepsOpen = isOpen(id);
-      stretchIndex = rows.length;
-      turnHeaderIndex = rows.length;
-      rows.push({
-        kind: "chat-work",
-        id,
-        createdAt: row.message.createdAt,
-        label: resolve(msg("Working for")),
-        expanded: stepsOpen,
-        compacting: false,
-      });
-      continue;
-    }
-    // Everything else in a working turn is a step on the unbroken rail; folded, only
-    // what needs your eyes stays in view. Notices are their own rows, as upstream shows them.
-    if (
-      inLiveTurn &&
-      !(row.kind === "message" && row.message.role === "user") &&
-      !isChatEventRow(row)
-    ) {
-      if (row.kind !== "context-compaction") {
-        if (stepsOpen) {
-          rows.push({ ...row, chatStep: true });
-          continue;
-        }
-        const staysInView =
-          row.kind === "work"
-            ? !row.isExpandedToolGroup && staysBesideLiveSteps(row, input)
-            : row.kind !== "thinking" &&
-              row.kind !== "work-live" &&
-              row.kind !== "work-toggle" &&
-              row.kind !== "attempt-fold";
-        if (!staysInView) continue;
-      }
-    }
-    if (row.kind === "work" && row.groupedEntries.length === 1) {
-      const [entry] = row.groupedEntries;
-      if (entry && isChatEventEntry(entry)) {
-        // Upstream keeps notices out of the work; under the work line they would read as steps.
-        if (turnHeaderIndex >= 0) {
-          rows.splice(turnHeaderIndex, 0, { ...row, chat: "event" });
-          if (stretchIndex >= turnHeaderIndex) stretchIndex += 1;
-          turnHeaderIndex += 1;
-        } else {
-          rows.push({ ...row, chat: "event" });
-        }
+      case "attempt-fold":
+        continue;
+      case "turn-fold": {
+        const folded = bySlot[slotByFoldKey.get(row.runId) ?? current];
+        if (folded) folded.agents = row.agents;
         continue;
       }
     }
-    // Compacting mid-turn sits among the open steps, so the rail runs through it.
-    const compactingOnRail = inLiveTurn && stepsOpen && row.kind === "context-compaction";
-    rows.push(onRail?.has(row.id) || compactingOnRail ? { ...row, chatStep: true } : row);
+    if (row.kind === "message" && model.unreadSteers.has(row.id)) {
+      // Its own key: once read it is a new row in its place, not this one moved. The list
+      // keeps rows by key, and a keyed row jumping up drew both copies, one over the other.
+      unreadSteers.push({ ...row, id: `${row.id}:waiting`, unreadSteer: true });
+      continue;
+    }
+    const ownSlot =
+      row.kind === "thinking" && liveSlot >= 0
+        ? liveSlot
+        : row.kind === "context-compaction" && row.id.startsWith("compaction:")
+          ? slots.findLastIndex(
+              (slot) =>
+                slot.kind === "event" && slot.run.key === row.id.slice("compaction:".length),
+            )
+          : slotByEntryId.get(rowEntryId(row));
+    if (ownSlot === undefined || ownSlot < 0) {
+      (bySlot[current]?.after ?? leading).push(row);
+      continue;
+    }
+    current = ownSlot;
+    bySlot[ownSlot]!.rows.push(withAttachedWakes(row));
   }
 
-  if (input.isWorking && input.latestRun?.turnEnded !== true) {
+  const rows: Row[] = [...leading];
+  const seenRuns = new Set<ChatRun>();
+  const unreadBubbles = unreadBubbleSlots(slots, input);
+  let sender: ChatSender | null = null;
+  // The agent already named above the next bubble, with nothing in between.
+  let named = false;
+
+  const pushUnread = (index: number) => {
+    if (unreadBubbles[0] !== index) return;
+    rows.push({
+      kind: "chat-unread",
+      id: CHAT_UNREAD_ROW_ID,
+      createdAt: input.unread?.after ?? "",
+      count: unreadBubbles.length,
+    });
+    named = false;
+  };
+
+  for (const [index, slot] of slots.entries()) {
+    const { run } = slot;
+    const drawn = bySlot[index]!;
+    if (!seenRuns.has(run)) {
+      seenRuns.add(run);
+      named = false;
+      const next = run.sender;
+      // A new model shows once it has done something, above your message that asked it to.
+      if (next !== null && ranSomething(run, slots, input)) {
+        const handoff = run.entries.some(
+          (entry) => entry.kind === "event" && entry.projectedItem.item.type === "handoff",
+        );
+        const changed: boolean =
+          sender !== null && (sender.instanceId !== next.instanceId || sender.model !== next.model);
+        if (changed || run.modelSwitch || (handoff && sender === null)) {
+          rows.push({
+            kind: "chat-switch",
+            id: `chat-switch:${run.key}`,
+            createdAt: run.entries[0]?.createdAt ?? "",
+            to: next,
+            modelSwitch: changed ? undefined : run.modelSwitch,
+          });
+        }
+        sender = next;
+      }
+    }
+    const runSender = run.sender ?? (run.live ? (input.nextSender ?? null) : null);
+
+    if (slot.kind === "user") {
+      named = false;
+      if (isWorktreeMoveNote(slot.entry.message)) {
+        rows.push({
+          kind: "chat-moved",
+          id: `chat-moved:${slot.entry.id}`,
+          createdAt: slot.entry.createdAt,
+        });
+      } else {
+        rows.push(...drawn.rows);
+      }
+      rows.push(...drawn.after);
+      continue;
+    }
+
+    if (slot.kind === "event") {
+      named = false;
+      rows.push(
+        ...drawn.rows.map((row) => (row.kind === "event" ? { ...row, sender: runSender } : row)),
+        ...drawn.after,
+      );
+      continue;
+    }
+
+    if (slot.kind === "bubble") {
+      const row = drawn.rows[0];
+      if (row?.kind !== "message") continue;
+      if (slots[index - 1]?.kind !== "stretch") pushUnread(index);
+      if (!named && runSender !== null) {
+        rows.push({
+          kind: "chat-name",
+          id: `chat-name:${slot.entry.id}`,
+          createdAt: slot.entry.createdAt,
+          sender: runSender,
+        });
+      }
+      rows.push(asBubble(row, slot.chat), ...drawn.after);
+      named = drawn.after.length === 0;
+      continue;
+    }
+
+    if (slots[index + 1]?.kind === "bubble") pushUnread(index + 1);
+    named = pushStretch(rows, {
+      slot,
+      drawn,
+      input,
+      resolve,
+      sender: runSender,
+      summarizedIds,
+      note: moveNoteBefore(slots, index),
+      wroteAbove: named,
+    });
+    rows.push(...drawn.after);
+  }
+
+  const live = slots[liveSlot];
+  // A wake may have nothing for you, so only a turn you are waiting on types.
+  if (live && !(live.run.wake && !live.run.hasUserMessage)) {
     rows.push({
       kind: "chat-typing",
       id: CHAT_TYPING_ROW_ID,
       createdAt: input.activeTurnStartedAt ?? null,
-      compacting,
     });
   }
   rows.push(...unreadSteers);
   return rows.map((row, index) => {
     const grouped = groupOwnUserMessage(row, rows[index - 1], rows[index + 1]);
     // The rail's first step starts it; every later step reaches up to meet the one above.
-    return grouped.chatStep && !rows[index - 1]?.chatStep
-      ? { ...grouped, chatStep: "first" as const }
-      : grouped;
+    if (grouped.chatStep) {
+      return rows[index - 1]?.chatStep ? grouped : { ...grouped, chatStep: "first" as const };
+    }
+    const chatGap = gapAbove(grouped, rows[index - 1]);
+    return chatGap === undefined ? grouped : { ...grouped, chatGap };
   });
+}
+
+/**
+ * A work line and its steps hug the message under them. Anything else that follows starts over,
+ * so it gets the room a message leaves below itself.
+ */
+function gapAbove(row: Row, above: Row | undefined): "small" | "large" | undefined {
+  const line =
+    above?.kind === "turn-fold" || above?.kind === "chat-work" || above?.kind === "chat-name";
+  if (!line && !above?.chatStep) return undefined;
+  const belongsToLine =
+    (row.kind === "message" && row.message.role === "assistant") || row.kind === "chat-typing";
+  if (belongsToLine) return line ? undefined : "small";
+  const card =
+    row.kind === "html-render" ||
+    row.kind === "home-widget" ||
+    row.kind === "mcp-app" ||
+    row.kind === "proposed-plan" ||
+    (row.kind === "event" && row.projectedItem.item.type === "subagent");
+  return card ? "small" : "large";
+}
+
+function moveNoteBefore(slots: ReadonlyArray<ChatSlot>, index: number): Row | null {
+  const above = slots[index - 1];
+  if (above?.kind !== "user" || !isWorktreeMoveNote(above.entry.message)) return null;
+  return {
+    kind: "chat-note",
+    id: `chat-note:${above.entry.id}`,
+    createdAt: above.entry.createdAt,
+    text: above.entry.message.text,
+    chatStep: true,
+  };
+}
+
+/** Messages that finished while you were away: after your last visit, before you opened the chat. */
+function unreadBubbleSlots(slots: ReadonlyArray<ChatSlot>, input: ChatTimelineRowsInput) {
+  const { unread, latestRun } = input;
+  if (!unread) return [];
+  return slots.flatMap((slot, index) => {
+    if (slot.kind !== "bubble") return [];
+    const { message } = slot.entry;
+    // The list marks a chat unread by when its run finished, which can trail its last words.
+    const finishedAt =
+      latestRun?.runId === slot.run.runId &&
+      latestRun.completedAt !== null &&
+      !slots.slice(index + 1).some((later) => later.kind === "bubble")
+        ? latestRun.completedAt
+        : message.updatedAt;
+    return finishedAt > unread.after && message.updatedAt <= unread.before ? [index] : [];
+  });
+}
+
+/** Lays out one stretch of work. Returns whether it named the agent for a bubble right below. */
+function pushStretch(
+  rows: Row[],
+  context: {
+    readonly slot: ChatStretch;
+    readonly drawn: SlotRows;
+    readonly input: ChatTimelineRowsInput;
+    readonly resolve: MessageResolver;
+    readonly sender: ChatSender | null;
+    readonly summarizedIds: ReadonlySet<string>;
+    readonly note: Row | null;
+    readonly wroteAbove: boolean;
+  },
+): boolean {
+  const { slot, drawn, input, resolve, sender } = context;
+  const entryKinds = new Map(
+    slot.entries.map((entry) => [entry.id, chatStepKind(entry, input)] as const),
+  );
+  const parts: Array<{ readonly row: Row; readonly kind: ChatStepKind }> = [];
+  if (context.note) parts.push({ row: context.note, kind: "step" });
+  for (const row of drawn.rows) {
+    if (slot.run.quiet && isQuietTool(row)) continue;
+    const kind = rowStepKind(row, entryKinds.get(rowEntryId(row)), context.summarizedIds);
+    if (kind === "hidden") continue;
+    parts.push({ row, kind });
+    const status = slot.run.quiet ? quietStatus(row) : null;
+    if (status !== null) {
+      parts.push({
+        row: {
+          kind: "chat-note",
+          id: `chat-note:${row.id}`,
+          createdAt: row.createdAt ?? slot.startedAt,
+          text: status,
+        },
+        kind: "step",
+      });
+    }
+  }
+  const steps = parts.filter((item) => item.kind === "step");
+  const deferredWorkItemIds = slot.entries.flatMap((entry) =>
+    entry.kind === "work" && entry.entry.projectedItem?.item.deferredWork
+      ? [String(entry.entry.projectedItem.sourceItemId)]
+      : [],
+  );
+  const hasWork = steps.length > 0 || deferredWorkItemIds.length > 0;
+  const showsHeader = slot.live || hasWork;
+
+  const headerId = slot.live ? `chat-work:${slot.key}` : `turn-fold:${slot.key}`;
+  const expanded =
+    showsHeader &&
+    (slot.live
+      ? !(input.expandedWorkGroupIds?.has(headerId) ?? false)
+      : (input.expandedRunIds?.has(slot.key as RunId) ?? false));
+  const header = (): Row =>
+    slot.live
+      ? {
+          kind: "chat-work",
+          id: headerId,
+          createdAt: slot.startedAt,
+          label: resolve(msg("Working for")),
+          expanded,
+          sender,
+          empty: !hasWork,
+        }
+      : {
+          kind: "turn-fold",
+          id: headerId,
+          createdAt: slot.startedAt,
+          runId: slot.key as RunId,
+          ...(slot.run.runId === null ? {} : { foldsRunId: slot.run.runId }),
+          label: workLabel(slot, resolve),
+          expanded,
+          sender,
+          agents: drawn.agents,
+          ...(deferredWorkItemIds.length > 0 ? { deferredWorkItemIds } : {}),
+          historyEndOrdinal: expanded ? undefined : lastOrdinal(steps.map((step) => step.row)),
+        };
+
+  if (showsHeader) rows.push(header());
+  for (const { row, kind } of parts) {
+    if (!expanded) {
+      if (kind !== "step") rows.push(row);
+    } else {
+      rows.push(slot.live || kind !== "card" ? { ...row, chatStep: true as const } : row);
+    }
+  }
+  return showsHeader || (context.wroteAbove && parts.length === 0);
+}
+
+function quietStatus(row: Row): string | null {
+  if (row.kind !== "work") return null;
+  for (const entry of row.groupedEntries) {
+    const status = quietStatusOf(entry);
+    if (status !== null) return status;
+  }
+  return null;
+}
+
+function lastOrdinal(rows: ReadonlyArray<Row>): number | undefined {
+  return rows.reduce<number | undefined>((last, row) => {
+    const ordinal = timelineRowHistoryEndOrdinal(row);
+    return ordinal === undefined || (last !== undefined && last > ordinal) ? last : ordinal;
+  }, undefined);
 }

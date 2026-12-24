@@ -73,6 +73,10 @@ function rowTargetOffset(
   );
 }
 
+/** Personal build: the line above the first message you haven't seen. */
+export const unreadRowIndex = (rows: ReadonlyArray<MessagesTimelineRow>) =>
+  rows.findIndex((row) => row.kind === "chat-unread");
+
 export const lastUserMessageRowIndex = (rows: ReadonlyArray<MessagesTimelineRow>) =>
   rows.findLastIndex((row) => row.kind === "message" && row.message.role === "user");
 
@@ -85,14 +89,19 @@ export function resolveTimelineOpeningTarget(
   position: RememberedTimelinePosition | undefined,
   anchorLastUserMessage: boolean,
 ): { readonly index: number; readonly rowId: string; readonly offsetWithinRow: number } | null {
-  if (position?.atEnd === false) {
+  const unread = rows[unreadRowIndex(rows)];
+  if (position?.atEnd === false && !unread) {
     return {
       index: rows.findIndex((row) => row.id === position.rowId),
       rowId: position.rowId,
       offsetWithinRow: position.offsetWithinRow,
     };
   }
-  const index = anchorLastUserMessage ? lastUserMessageRowIndex(rows) : -1;
+  const index = !anchorLastUserMessage
+    ? -1
+    : unread
+      ? unreadRowIndex(rows)
+      : lastUserMessageRowIndex(rows);
   const row = rows[index];
   return row ? { index, rowId: row.id, offsetWithinRow: -CHAT_LIST_ANCHOR_OFFSET } : null;
 }

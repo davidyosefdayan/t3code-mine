@@ -8,7 +8,7 @@ import {
 } from "@t3tools/contracts";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Schema from "effect/Schema";
-import { Tool, Toolkit } from "effect/ai";
+import { McpSchema, Tool, Toolkit } from "effect/ai";
 
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as ServerSettings from "../../../serverSettings.ts";
@@ -84,4 +84,34 @@ const CompactAfterTurnTool = Tool.make("t3_compact_after_turn", {
   .annotate(Tool.Idempotent, true)
   .annotate(Tool.OpenWorld, false);
 
-export const MessagesToolkit = Toolkit.make(NeedsYouTool, CompactAfterTurnTool);
+// Personal build: background work wakes the agent often, and most of it is not worth a message.
+const StayQuietTool = Tool.make("t3_stay_quiet", {
+  description:
+    "Closes a turn an update started (background work reported back) in place of a message. Every stretch of work closes with a message to the user or with this. Use it when the job they asked for isn't finished and the update gives them nothing new to do or decide: progress, passing checks, problems you are fixing yourself. A question or merge you already asked them for is still in the chat, so it is no reason to write again. Put what you would have written in `message`: T3 Code keeps it as one small line with no alert, and the turn ends there. A failure that changes what they should do, or that you can't fix yourself, gets a normal message right away. So does every turn the user started, including one that only launches background work.",
+  parameters: Schema.Struct({
+    message: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(500)).annotate({
+      description: "What you would have written to the user, in a sentence.",
+    }),
+  }),
+  success: Schema.Struct({
+    quiet: Schema.Boolean,
+    reason: Schema.optional(Schema.String),
+    next: Schema.optional(Schema.String),
+  }),
+  failure: OrchestratorMcpFailure,
+  failureMode: "return" as const,
+  dependencies: [
+    McpInvocationContext.McpInvocationContext,
+    ThreadManagementService.ThreadManagementService,
+    SecureRandom.SecureRandom,
+  ],
+})
+  .annotate(Tool.Title, "Stay quiet")
+  .annotate(Tool.Readonly, true)
+  .annotate(Tool.Destructive, false)
+  .annotate(Tool.Idempotent, true)
+  .annotate(Tool.OpenWorld, false)
+  .annotate(Tool.Meta, { "anthropic/alwaysLoad": true })
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
+
+export const MessagesToolkit = Toolkit.make(NeedsYouTool, CompactAfterTurnTool, StayQuietTool);

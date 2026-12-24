@@ -1,5 +1,6 @@
 import * as DateTime from "effect/DateTime";
 import { type M, mSource, msg, plural, part } from "gt-react";
+import type { ChatSender } from "./chatTimelineModel";
 import {
   selectRetainedTurnFoldAssistantIds,
   turnItemFoldReplyEntry,
@@ -69,6 +70,7 @@ import {
   isOrchestrationV2WorkActive,
   type MessageId,
   type OrchestrationV2IdleCompaction,
+  type OrchestrationV2ModelSwitch,
   type WorktreeSetupSnapshot,
   type OrchestrationV2ProjectedTurnItem,
   type RunAttemptId,
@@ -572,6 +574,8 @@ export type MessagesTimelineRow = MessagesTimelineRowContent & {
   readonly historyEndOrdinal?: number | undefined;
   /** Personal build: shown inside an opened chat work line, on its rail (chatTimelineRows.ts). */
   readonly chatStep?: boolean | "first";
+  /** Personal build: room above a row that follows a work line or its steps in the chat layout. */
+  readonly chatGap?: "small" | "large" | undefined;
 };
 
 export function timelineRowHistoryEndOrdinal(row: MessagesTimelineRow): number | undefined {
@@ -612,8 +616,6 @@ type MessagesTimelineRowContent =
       groupedEntries: WorkLogEntry[];
       isExpandedToolGroup: boolean;
       displayLabel?: string;
-      /** Personal build: something that happened, centered in the chat layout. */
-      chat?: "event";
     }
   | {
       kind: "work-live";
@@ -675,6 +677,9 @@ type MessagesTimelineRowContent =
       runId: RunId;
       label: string;
       expanded: boolean;
+      /** Personal build: the agent the chat layout names, and the run its synthetic key stands for. */
+      sender?: ChatSender | null;
+      foldsRunId?: RunId;
     }
   | {
       kind: "attempt-fold";
@@ -722,6 +727,8 @@ type MessagesTimelineRowContent =
       continuesSteer?: boolean;
       /** Personal build: a bubble in the chat layout, with its meta row. */
       chat?: "answer" | "to-user";
+      /** Personal build: sent mid-turn, and the agent has not read it yet. */
+      unreadSteer?: boolean;
     }
   | {
       kind: "assistant-meta";
@@ -740,6 +747,8 @@ type MessagesTimelineRowContent =
       subagents?: ReadonlyArray<OrchestrationV2ProjectedTurnItem>;
       agentDisclosure?: AgentDisclosure | undefined;
       resourceSummary?: boolean;
+      /** Personal build: the agent you stopped, in the chat layout. */
+      sender?: ChatSender | null;
     }
   | {
       kind: "proposed-plan";
@@ -776,23 +785,46 @@ type MessagesTimelineRowContent =
     }
   // Personal build: chat-style rows (chatTimelineRows.ts).
   | {
-      /** A working turn's "Working for" line, folding the live steps under it. */
+      /** A working stretch's "Working for" line, folding the live steps under it. */
       kind: "chat-work";
       id: string;
       createdAt: string | null;
       label: string;
       expanded: boolean;
-      /** The agent is compacting its context, so it is not typing an answer. */
-      compacting: boolean;
-      /** A stretch you ended by sending a message mid-turn: how long it ran. */
-      duration?: string | null;
+      sender: ChatSender | null;
+      /** No step yet. */
+      empty: boolean;
+    }
+  | {
+      /** The agent's name over a message it wrote without any work to fold. */
+      kind: "chat-name";
+      id: string;
+      createdAt: string;
+      sender: ChatSender;
+    }
+  | {
+      /** The model or effort changed for the message below. */
+      kind: "chat-switch";
+      id: string;
+      createdAt: string;
+      to: ChatSender;
+      /** Set when only the effort may differ. */
+      modelSwitch: OrchestrationV2ModelSwitch | undefined;
+    }
+  | { kind: "chat-moved"; id: string; createdAt: string }
+  | { kind: "chat-unread"; id: string; createdAt: string; count: number }
+  | {
+      /** Plain words among the steps: what the agent said about an update it kept quiet. */
+      kind: "chat-note";
+      id: string;
+      createdAt: string;
+      text: string;
     }
   | {
       /** Where the answer will appear while the agent works. */
       kind: "chat-typing";
       id: string;
       createdAt: string | null;
-      compacting: boolean;
     };
 
 export interface StableMessagesTimelineRowsState {
@@ -3342,12 +3374,13 @@ export function computeStableMessagesTimelineRows(
 }
 
 function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean {
-  // Personal build: chatStep (chatTimelineRows.ts).
+  // Personal build: chatStep and chatGap (chatTimelineRows.ts).
   if (
     a.kind !== b.kind ||
     a.id !== b.id ||
     a.continuesWorkLog !== b.continuesWorkLog ||
-    a.chatStep !== b.chatStep
+    a.chatStep !== b.chatStep ||
+    a.chatGap !== b.chatGap
   )
     return false;
 
@@ -3392,7 +3425,10 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
         a.createdAt === bf.createdAt &&
         a.label === bf.label &&
         a.expanded === bf.expanded &&
-        (a.kind !== "turn-fold" || (bf.kind === "turn-fold" && shallow(a.agents, bf.agents))) &&
+        (a.kind !== "turn-fold" ||
+          (bf.kind === "turn-fold" &&
+            shallow(a.agents, bf.agents) &&
+            shallow(a.sender, bf.sender))) &&
         anchors.length === nextAnchors.length &&
         anchors.every((id, index) => id === nextAnchors[index])
       );
@@ -3454,6 +3490,7 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
       return (
         a.projectedItem === (b as typeof a).projectedItem &&
         a.resourceSummary === (b as typeof a).resourceSummary &&
+        shallow(a.sender, (b as typeof a).sender) &&
         shallow(a.agentDisclosure, (b as typeof a).agentDisclosure) &&
         Equal.equals(a.subagents, (b as typeof a).subagents)
       );
@@ -3463,7 +3500,6 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
       return (
         a.isExpandedToolGroup === bw.isExpandedToolGroup &&
         a.displayLabel === bw.displayLabel &&
-        a.chat === bw.chat &&
         a.continuesWorkLog === bw.continuesWorkLog &&
         Equal.equals(a.groupedEntries, bw.groupedEntries)
       );
@@ -3521,14 +3557,30 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
         a.createdAt === bc.createdAt &&
         a.label === bc.label &&
         a.expanded === bc.expanded &&
-        a.compacting === bc.compacting
+        a.empty === bc.empty &&
+        shallow(a.sender, bc.sender)
       );
     }
 
-    case "chat-typing": {
+    case "chat-name":
+      return shallow(a.sender, (b as typeof a).sender);
+
+    case "chat-switch": {
       const bc = b as typeof a;
-      return a.createdAt === bc.createdAt && a.compacting === bc.compacting;
+      return shallow(a.to, bc.to) && a.modelSwitch === bc.modelSwitch;
     }
+
+    case "chat-note":
+      return a.text === (b as typeof a).text;
+
+    case "chat-unread":
+      return a.count === (b as typeof a).count;
+
+    case "chat-moved":
+      return true;
+
+    case "chat-typing":
+      return a.createdAt === (b as typeof a).createdAt;
   }
 }
 

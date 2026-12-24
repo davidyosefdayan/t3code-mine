@@ -15,7 +15,14 @@ import { MessagesToolkit } from "./tools.ts";
 const invalid = (message: string) =>
   new OrchestratorMcpFailure({ code: "invalid_request", message });
 
-// Personal build: Needs you and compacting after the turn.
+const OPEN_RUN_STATUSES: ReadonlySet<string> = new Set([
+  "queued",
+  "preparing",
+  "starting",
+  "running",
+]);
+
+// Personal build: Needs you, compacting after the turn, and staying quiet.
 export const layer = McpToolAccess.toLayer(MessagesToolkit, {
   t3_needs_you: McpToolAccess.writesThreads(
     (input) => [input.threadId],
@@ -143,5 +150,53 @@ export const layer = McpToolAccess.toLayer(MessagesToolkit, {
         yield* setAfterRun(activeRun.id);
         return { scheduled: true };
       }),
+  ),
+  t3_stay_quiet: McpToolAccess.actsAsCaller((input) =>
+    Effect.gen(function* () {
+      const { threads, projection } = yield* readThread(undefined, ["runs"]);
+      const open = projection.runs
+        .filter((candidate) => OPEN_RUN_STATUSES.has(candidate.status))
+        .toSorted((left, right) => left.ordinal - right.ordinal);
+      let run = open[0];
+      if (run?.activeAttemptId != null && open.length > 1) {
+        // Claude starts on an update as soon as its last turn ends, while T3 is still closing that
+        // turn. This call then comes from the update's run, which is next in line.
+        const { projection: records } = yield* readThread(undefined, ["providerTurns"], {
+          providerTurnAttemptIds: [run.activeAttemptId],
+        });
+        const [turn] = records.providerTurns.toSorted(
+          (left, right) => right.ordinal - left.ordinal,
+        );
+        if (turn?.status === "completed") run = open[1];
+      }
+      if (run === undefined) return yield* invalid("Call it during a turn.");
+      const messages = yield* threads
+        .getMessagesById(projection.thread.id, [run.userMessageId])
+        .pipe(Effect.mapError(() => unavailable()));
+      const wake = messages.get(run.userMessageId);
+      if (wake?.notification === undefined && wake?.delegatedCompletion === undefined) {
+        return {
+          quiet: false,
+          reason:
+            "The user started this turn, so nothing was recorded. Write that to them as a normal message and end your turn; you'll be woken when background work reports back.",
+        };
+      }
+      // A second call in the same turn says less about what came in than the first.
+      if (wake.handledQuietly === undefined) {
+        yield* threads
+          .dispatch({
+            type: "run.handled-quietly.set",
+            commandId: yield* newCommandId(),
+            threadId: projection.thread.id,
+            runId: run.id,
+            status: input.message,
+          })
+          .pipe(Effect.mapError(dispatchFailure));
+      }
+      return {
+        quiet: true,
+        next: "Your turn is over. Write nothing more; you'll be woken when more comes in.",
+      };
+    }),
   ),
 });

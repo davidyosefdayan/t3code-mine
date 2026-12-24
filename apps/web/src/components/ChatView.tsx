@@ -3967,11 +3967,9 @@ export default function ChatView(props: ChatViewProps) {
     threadStatusLine === null &&
     pendingGuestMessageCount === 0 &&
     // Personal build: queued messages wait in a tray on the composer, not in the chat.
-    missingWorkspace === null ? (
-      pendingHandoff
-    ) : (
+    // Personal build: a model switch shows in the chat once the new model has done something.
+    missingWorkspace === null ? null : (
       <>
-        {pendingHandoff}
         <ThreadNow key={routeThreadKey} attention={attentionNow} work={workNow} goal={goalNow} />
         {threadStatusLine}
         {pendingGuestMessageCount > 0 && isServerThread && activeThread ? (
@@ -4354,6 +4352,7 @@ export default function ChatView(props: ChatViewProps) {
                   listRef={legendListRef}
                   // Personal build: the chat-style conversation (chat/chatTimelineRows.ts).
                   chatStyle
+                  nextSender={pendingHandoffSelection ?? null}
                   runs={serverProjection?.runs ?? []}
                   latestRun={activeActivityRun}
                   announcedRun={announcedRun(activeActivityRun, serverProjection?.runs ?? [])}

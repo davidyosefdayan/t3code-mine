@@ -257,6 +257,7 @@ import {
 } from "../../provider/claudeUsageLimits.ts";
 import type { ManagedServerProvider } from "@t3tools/provider-core/server/snapshot";
 import {
+  STAY_QUIET_REMINDER,
   T3_CODE_BROWSER_TOOL_INSTRUCTIONS,
   T3_CODE_DEVICE_TOOL_INSTRUCTIONS_WITH_TOOL_SEARCH,
   t3CodeOrchestrationInstructions,
@@ -2706,6 +2707,35 @@ const subagentInstructions =
       },
     });
 
+const CLAUDE_STAY_QUIET_TOOL = "mcp__t3-code__t3_stay_quiet";
+
+// Personal build: Claude Code wakes itself for its own background work, so T3 has no prompt of its
+// own to add the reminder to.
+const remindWakeToStayQuiet: HookCallback = (hookInput) =>
+  Promise.resolve(
+    hookInput.hook_event_name === "UserPromptSubmit" &&
+      hookInput.prompt.trimStart().startsWith("<task-notification>")
+      ? {
+          hookSpecificOutput: {
+            hookEventName: "UserPromptSubmit",
+            additionalContext: STAY_QUIET_REMINDER,
+          },
+        }
+      : {},
+  );
+
+// Personal build: left alone, Claude Code answers a turn that ends on a tool call with "Your
+// previous response had no visible output. Please continue", so the agent writes the message it
+// just chose not to send, or finds more work to do. This ends the turn at the call.
+const endTurnWhenQuiet: HookCallback = (hookInput) =>
+  Promise.resolve(
+    hookInput.hook_event_name === "PostToolUse" &&
+      hookInput.tool_name === CLAUDE_STAY_QUIET_TOOL &&
+      /"quiet\\*":\s*true/u.test(encodeClaudeJson(hookInput.tool_response))
+      ? { continue: false, stopReason: "Handled quietly." }
+      : {},
+  );
+
 export function makeClaudeQueryOptions(input: {
   readonly modelSelection: ModelSelection;
   readonly modelCatalog?: ClaudeModelCatalog;
@@ -2835,6 +2865,7 @@ export function makeClaudeQueryOptions(input: {
               : { ENABLE_TOOL_SEARCH: input.toolSearchOverride }),
           },
         } as ClaudeSdkSettings);
+  const t3Tools = input.mcpServers?.[CLAUDE_T3_MCP_SERVER] !== undefined;
   const browserInstructions =
     input.mcpServers !== undefined && input.browserToolsAvailable === true;
   const deviceInstructions = input.mcpServers !== undefined && input.deviceToolsAvailable === true;
@@ -2901,7 +2932,7 @@ export function makeClaudeQueryOptions(input: {
           agentFeedback,
           runtimePolicy: { cwd: input.cwd, workspace: input.workspace },
         }) +
-          (input.mcpServers?.[CLAUDE_T3_MCP_SERVER] === undefined
+          (!t3Tools
             ? ""
             : t3CodeOrchestrationInstructions({
                 widgetRouting: input.homeWidgetsAvailable === true,
@@ -2915,9 +2946,15 @@ export function makeClaudeQueryOptions(input: {
         ...launchAppendSystemPrompt,
       ].join("\n\n"),
     },
-    ...(deviceInstructions || browserInstructions || input.onStop !== undefined
+    ...(t3Tools || deviceInstructions || browserInstructions || input.onStop !== undefined
       ? {
           hooks: {
+            ...(t3Tools
+              ? {
+                  UserPromptSubmit: [{ hooks: [remindWakeToStayQuiet] }],
+                  PostToolUse: [{ matcher: CLAUDE_STAY_QUIET_TOOL, hooks: [endTurnWhenQuiet] }],
+                }
+              : {}),
             ...(deviceInstructions || browserInstructions
               ? {
                   SubagentStart: [
@@ -3020,10 +3057,11 @@ export const CLAUDE_READ_ONLY_T3_MCP_ALLOWED_TOOLS: ReadonlyArray<string> = [
   "mcp__t3-code__html_render",
   "mcp__t3-code__send_to_user",
   "mcp__t3-code__t3_submit_output",
-  // Personal build: Needs you and compacting after the turn change only what
+  // Personal build: Needs you, compacting after the turn and staying quiet change only what
   // the user sees, so they never ask.
   "mcp__t3-code__t3_needs_you",
   "mcp__t3-code__t3_compact_after_turn",
+  CLAUDE_STAY_QUIET_TOOL,
 ];
 
 // The name this adapter registers T3's MCP server under, and so the one Claude gives for it.

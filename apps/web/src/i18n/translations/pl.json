@@ -2133,6 +2133,8 @@
       }
     ]
   ],
+  "5c939171b6a9c284": "Stayed quiet",
+  "0623cf10c05f6d89": "Tried to stay quiet",
   "237d6784f11f577c": [
     [
       "count",
@@ -10570,6 +10572,10 @@
       "v": "v"
     }
   ],
+  "2dfbd2d930c2f510": ["Effort changed to ", ["effort"]],
+  "b7ccf03c6d07eaf1": ["Switched to ", ["name"]],
+  "3203d2dcc023e2d1": "Moved to its own copy of the project",
+  "c6e7895b4cf454b5": ["Couldn't pass the conversation to ", ["agent"]],
   "bb5a5ea74c0d66a4": "Opcje Fast i Ultrafast są niedostępne przy tym połączeniu ChatGPT. Użyj istniejącego loginu Codex CLI, aby korzystać z opcji prędkości obsługiwanych przez Twoje konto.",
   "5c0eb4217bb673bd": "Użycie planu ChatGPT",
   "5ccdfad88d67abce": "Ścieżka nawigacyjna wątku",
@@ -10619,6 +10625,16 @@
   "95021203628e2378": "Przywróć też pliki",
   "c1c9ebabaa960f8c": "Przywróć i zachowaj zmiany",
   "febf6f6fee5b8743": "Agent pracuje",
+  "740e3a543e1188e9": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " unread message"],
+        "other": [["count"], " unread messages"]
+      }
+    ]
+  ],
   "a1aa5adb2216d8b8": ["Zatwierdzenie od ", ["title"]],
   "a78c8455ab1af621": "Nie udało się przesłać decyzji zatwierdzenia.",
   "3c3c80c2618f768d": [
@@ -12307,6 +12323,8 @@
   "576dfa37e05731fb": "Otwórz fork",
   "1e18736c5a0b0c8f": ["na ", ["environment"]],
   "173bb3a942561a0e": "Nowa sesja",
+  "2a6a3888441dbe6c": ["Moved here from ", ["machine"]],
+  "d81d275f6a0d8cf8": "Moved here from another machine",
   "e068ab7312d3a55a": "Przekazanie kontekstu oczekuje",
   "50f167ba2a9765f4": "Przekazanie kontekstu",
   "37c5c772522019f5": [
@@ -12397,8 +12415,17 @@
   "ca5397d714dca11e": [["name"], ", obraz z możliwością powiększenia"],
   "a94e7cc3467cdfec": "Kliknij, aby powiększyć lub wrócić do dopasowania. Uszczypnij lub Ctrl+przewijaj, aby powiększać; przewijaj lub przeciągaj, aby przesuwać. Użyj Enter, aby przełączyć powiększenie, plus lub minus, aby powiększyć, i 0, aby dopasować.",
   "9cdd66bcf2496b9b": ["powiększenie ", ["percent"], "%"],
+  "ae7e6676c5505e93": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Handled ", ["count"], " update quietly"],
+        "other": ["Handled ", ["count"], " updates quietly"]
+      }
+    ]
+  ],
   "0e4144a1fb4f4bd1": "Działa od",
-  "f8fd74b6c67cc57c": "Pracował",
   "79f4f5308329d5ec": "Poprzednie żądanie mogło się rozpocząć. Otwórz jego wątek i sprawdź przed ponownym wysłaniem.",
   "4cc80e7eebc431d7": ["Nie udało się uruchomić ", ["model"]],
   "0c2408352fbf45df": "Nie udało się wysłać wiadomości.",
@@ -14276,6 +14303,10 @@
   "9fb98cdaf4b1fde3": "Wczytywanie wideo",
   "98ee8f5ba993e3fd": "Odtwórz wideo",
   "0d28925bafe62ee3": "Otwórz oryginał",
+  "7d5016e18f002572": "Forked to a new chat",
+  "3aa5c4c5ca66d242": "Forked from another chat",
+  "e46ec2036b8dd2a4": "the agent",
+  "77bc8568d7e9aba7": ["You stopped ", ["agent"]],
   "9dbc2a4add6ed9b7": "Pobierz wideo",
   "19a6b04527769b10": "Brak ładunku data URL.",
   "b8c60be2df7aa20e": "Nie udało się zdekodować tych osadzonych multimediów.",

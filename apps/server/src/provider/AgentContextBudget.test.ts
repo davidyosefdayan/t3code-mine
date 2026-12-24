@@ -346,12 +346,13 @@ it.layer(layerAdvertisedTools)("AgentContextBudget", (it) => {
         const alwaysLoad = mcp.tools
           .filter(({ tool }) => tool._meta?.["anthropic/alwaysLoad"] !== undefined)
           .map(({ tool }) => [tool.name, tool._meta]);
-        // Personal build: the fork's t3_needs_you loads up front too.
+        // Personal build: the fork's t3_needs_you and t3_stay_quiet load up front too.
         expect(alwaysLoad.map(([name]) => name).toSorted()).toEqual([
           "request_secret",
           "send_to_user",
           "t3_background_wait",
           "t3_needs_you",
+          "t3_stay_quiet",
         ]);
       }),
   );

@@ -1744,6 +1744,8 @@ export const OrchestrationV2ConversationMessage = Schema.Struct({
   senderThreadId: Schema.optional(ThreadId),
   linkedSender: Schema.optional(OrchestrationV2LinkedSender),
   idleCompaction: Schema.optional(OrchestrationV2IdleCompaction),
+  /** Personal build: the agent took this wake without writing to the user; its own short status. */
+  handledQuietly: Schema.optional(Schema.String),
   /**
    * The message is the script a provider-native workflow run executes, not prose. Clients show
    * the workflow's opening instead and keep the script behind a disclosure.
@@ -2217,6 +2219,7 @@ function turnItemSchema<T extends Schema.DateTimeUtc | Schema.DateTimeUtcFromStr
       type: Schema.Literal("notification"),
       ...OrchestrationV2Notification.fields,
       detailTruncated: Schema.optional(Schema.Boolean),
+      handledQuietly: OrchestrationV2ConversationMessage.fields.handledQuietly,
     }),
     Schema.Struct({
       ...base,
@@ -4177,6 +4180,14 @@ const OrchestrationV2InternalCommand = Schema.Union([
     threadId: ThreadId,
     runId: RunId,
     value: Schema.Json,
+  }),
+  // Personal build: the agent chose not to write to the user in the run a wake started.
+  Schema.Struct({
+    type: Schema.Literal("run.handled-quietly.set"),
+    commandId: CommandId,
+    threadId: ThreadId,
+    runId: RunId,
+    status: Schema.String,
   }),
   // Guest share commands the server issues after checking T3 Connect and the guest token.
   Schema.Struct({

@@ -97,6 +97,8 @@ import {
 import { isProviderCommand, outputInstructions } from "./runOutput.ts";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
+import { withStayQuietReminder } from "@t3tools/provider-core/server/orchestrationInstructions";
+import { showMessageAfterStayingQuiet } from "./quietRun.ts";
 import { restartSteerPrompt } from "./restartSteerPrompt.ts";
 import * as ProjectStore from "./ProjectStore.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
@@ -604,6 +606,8 @@ export const layer: Layer.Layer<
               }),
               Effect.catchCause(() => Effect.undefined),
             ),
+        showMessageAfterStayingQuiet: () =>
+          showMessageAfterStayingQuiet({ projectionStore, eventSink, idAllocator, ...input }),
       };
     };
 
@@ -1850,13 +1854,22 @@ export const layer: Layer.Layer<
           ? promptText
           : `${promptText}\n\n${outputInstructions(run.outputSchema)}`;
       // Personal build: the agent learns its Needs you mark ended with the message that ended it.
+      // A buffered provider wake sends no text of T3's; ClaudeAdapter's hook reminds it instead.
+      // T3's own "system" wakes carry on the user's work, so their reply is wanted.
+      const wokenByUpdate =
+        providerMessage.creationSource === "server" &&
+        (providerMessage.delegatedCompletion !== undefined ||
+          (providerMessage.notification !== undefined &&
+            providerMessage.notification.source.kind !== "system"));
       const userText = isProviderCommand(providerMessage)
         ? requestedText
-        : withWaitingOnYouNotice(
-            requestedText,
-            providerMessage.id,
-            projection.thread.waitingOnYouNotice,
-          );
+        : wokenByUpdate
+          ? withStayQuietReminder(requestedText)
+          : withWaitingOnYouNotice(
+              requestedText,
+              providerMessage.id,
+              projection.thread.waitingOnYouNotice,
+            );
       // A scheduled side session can leave the last visible answer outside the conversation we resume.
       // An undelivered send stays in the retry handoff until a prompt reaches the provider.
       const earlierRuns = projection.runs.filter((source) => source.ordinal < followUp.ordinal);
@@ -3501,6 +3514,9 @@ export const layer: Layer.Layer<
         shouldFinalizeRun: runControls.shouldFinalizeRun,
         hasUnpairedRunInterruptRequest: runControls.hasUnpairedRunInterruptRequest,
         loadRunInterruptReason: runControls.loadRunInterruptReason,
+        ...(message.notification !== undefined || message.delegatedCompletion !== undefined
+          ? { showMessageAfterStayingQuiet: runControls.showMessageAfterStayingQuiet }
+          : {}),
         hasWorkspaceMoved: runControls.hasWorkspaceMoved,
         loadDroppedInlineHandoffs: () =>
           inlineDeliveryLock.withPermits(1)(
