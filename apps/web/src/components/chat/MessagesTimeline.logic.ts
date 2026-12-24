@@ -1538,8 +1538,16 @@ function deriveTurnFolds(input: {
       : group.entries.length;
     // Folded dividers lose their place in the turn, so only the latest stays visible.
     const visibleCompactionId = group.entries.findLast(timelineEntryIsCompaction)?.id;
+    // Personal build: a finished subagent's wake folds into this turn, but the turn's own
+    // reply to your message stays in view rather than hiding behind the wake's later one.
+    const ownReply = group.entries.findLast(
+      (entry) =>
+        entry.kind === "message" &&
+        entry.message.runId === runId &&
+        input.terminalAssistantMessageIds.has(entry.message.id),
+    );
     for (const [index, entry] of group.entries.entries()) {
-      if (entry === terminalEntry) {
+      if (entry === terminalEntry || entry === ownReply) {
         continue;
       }
       const isCompaction = timelineEntryIsCompaction(entry);

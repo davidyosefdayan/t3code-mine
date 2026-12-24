@@ -3047,9 +3047,11 @@ it.each([false, true])(
     const ids = rows.map((row) => row.id);
     expect(ids.filter((id) => id.startsWith("turn-fold:"))).toEqual(["turn-fold:initial"]);
     expect(ids).toContain("monitor-notice");
-    for (const hidden of ["launch-tools", "launched", "wake-a", "read-a"]) {
+    for (const hidden of ["launch-tools", "wake-a", "read-a"]) {
       expect(ids).not.toContain(hidden);
     }
+    // Personal build: the turn's own reply stays in view; only the wakes fold.
+    expect(ids).toContain("launched");
     if (isWorking) {
       // The wake still answering stays itemized; the reply before it stays in view.
       expect(ids).toContain("ack-a");
