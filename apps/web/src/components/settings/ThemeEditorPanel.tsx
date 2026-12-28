@@ -14,9 +14,7 @@ import {
   applyThemeColorPreview,
   THEME_COLOR_ROLES,
   THEME_FILE_VERSION,
-  createVividThemeColors,
   getCustomThemes,
-  getStandardThemeColors,
   getThemeColorsForMode,
   getThemeModes,
   installCustomTheme,
@@ -38,9 +36,16 @@ import { Input } from "../ui/input";
 import { Switch } from "../ui/switch";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
-import { SharedTooltipTrigger } from "../ui/shared-tooltip";
-import { getThemeRoleLabel, ThemeColorField } from "./ThemeColorPicker";
 import { ThemeCssEditor } from "./ThemeCssEditor";
+import { getThemeRoleLabel, ThemeColorField, ThemeColorPicker } from "./ThemeColorPicker";
+import { ThemePhotoField } from "./ThemeEditorExtras";
+import { type PhotoThemeSeed, photoColorsFor } from "../../themePhotoColors";
+import {
+  buildMineThemeColors,
+  counterpartSeed,
+  defaultMineThemeColors,
+  mineThemeSeedOf,
+} from "../../mineThemes";
 import {
   clearThemeInspectorHover,
   clearThemeInspectorHighlights,
@@ -54,7 +59,10 @@ import {
 import { mSource, msg, T, useGT, useMessages, plural, part, type Msg } from "gt-react";
 import type { MessageResolver } from "../../i18n/messages";
 
-const THEME_EDITOR_SIMPLE_ROLES: ReadonlyArray<ThemeColorRole> = ["canvas", "accent"];
+const THEME_EDITOR_SIMPLE_ROLES: ReadonlyArray<ThemeColorRole> = ["accent", "canvas"];
+// Personal build: the rail is a guided color too, but not one of upstream's roles.
+const isGuidedRole = (role: ThemeColorRole | "rail") =>
+  role === "rail" || THEME_EDITOR_SIMPLE_ROLES.includes(role);
 
 type ThemeEditorColorFamily = Readonly<{
   id: string;
@@ -267,8 +275,9 @@ function themeEditorRoleLabel(role: ThemeColorRole, resolve: MessageResolver = m
 type ThemeEditorColors = ThemeColors;
 type ThemeEditorColorsByAppearance = Record<ThemeAppearance, ThemeEditorColors>;
 
+// Personal build: new themes start from the fork's recipe (neutral chat area, Paper's rail).
 function getThemeEditorDefaults(appearance: ThemeAppearance): ThemeEditorColors {
-  return { ...getStandardThemeColors(appearance) };
+  return defaultMineThemeColors(appearance);
 }
 
 function getThemeEditorColorsByAppearance(): ThemeEditorColorsByAppearance {
@@ -286,16 +295,12 @@ function hasValidSimpleEditorColors(colors: ThemeEditorColors): boolean {
   return isThemeEditorColor(colors.canvas) && isThemeEditorColor(colors.accent);
 }
 
+// Personal build: guided colors use the fork's recipe: rail, accent and background, the rest derived.
 function getManagedEditorColors(
   appearance: ThemeAppearance,
   colors: ThemeEditorColors,
 ): ThemeEditorColors {
-  const defaults = getStandardThemeColors(appearance);
-  return createVividThemeColors(
-    appearance,
-    isThemeEditorColor(colors.canvas) ? colors.canvas : defaults.canvas,
-    isThemeEditorColor(colors.accent) ? colors.accent : defaults.accent,
-  );
+  return buildMineThemeColors(mineThemeSeedOf(colors, appearance), appearance);
 }
 
 const PANEL_MARGIN = 8;
@@ -363,8 +368,11 @@ export function ThemeEditorPanel({
   const isEditing = editingTheme !== null;
   const sourceTheme = editingTheme ?? seedTheme ?? null;
   const [name, setName] = useState("");
+  const [backdrop, setBackdrop] = useState<string | undefined>(undefined);
   const [activeAppearance, setActiveAppearance] = useState<ThemeAppearance>(initialAppearance);
   const [isAdvanced, setIsAdvanced] = useState(false);
+  // Personal build: a guided theme edits one set of colors; the other appearance follows unless separated.
+  const [separateAppearances, setSeparateAppearances] = useState(false);
   const [colorsByAppearance, setColorsByAppearance] = useState<ThemeEditorColorsByAppearance>(() =>
     getThemeEditorColorsByAppearance(),
   );
@@ -419,11 +427,17 @@ export function ThemeEditorPanel({
       }
 
       setName(editingTheme?.label ?? seedName ?? "");
+      setBackdrop(editingTheme?.backdrop);
       setActiveAppearance(nextAppearance);
+      // Create theme only borrows the current theme's colors as a start; editing or duplicating
+      // keeps a theme's colors, which may be imported or tuned by hand.
+      const keepsColors = editingTheme !== null || Boolean(seedName);
       // Open unmanaged themes in advanced mode to preserve imported or hand-tuned colors.
-      setIsAdvanced(sourceTheme !== null && sourceTheme.managed !== true);
+      setIsAdvanced(keepsColors && sourceTheme?.managed !== true);
+      // A kept theme's sides may be tuned by hand, so editing one never rewrites the other.
+      setSeparateAppearances(keepsColors);
       setSimpleColorsDirtyByAppearance({ light: false, dark: false });
-      setShouldRegenerateGuidedColors(sourceTheme !== null && sourceTheme.managed !== true);
+      setShouldRegenerateGuidedColors(keepsColors && sourceTheme?.managed !== true);
       setColorsByAppearance(nextColors);
       setCss(sourceTheme?.css ?? "");
       setCssOpen(Boolean(sourceTheme?.css));
@@ -490,8 +504,9 @@ export function ThemeEditorPanel({
       activeAppearance,
       previewSyntax,
       cssForSave,
+      backdrop,
     );
-  }, [activeAppearance, colorsByAppearance, cssForSave, open, previewSyntax]);
+  }, [activeAppearance, backdrop, colorsByAppearance, cssForSave, open, previewSyntax]);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- restores the document theme when the editor closes or unmounts
   useEffect(() => {
@@ -501,24 +516,49 @@ export function ThemeEditorPanel({
     };
   }, [open, restoreTheme]);
 
-  const updateColor = (role: ThemeColorRole, value: string) => {
+  const updateColor = (role: ThemeColorRole | "rail", value: string) => {
     setColorsByAppearance((current) => {
       const nextColors = { ...current[activeAppearance], [role]: value };
+      // Personal build: the other appearance follows unless the two are set separately.
+      const otherAppearance = activeAppearance === "light" ? "dark" : "light";
+      if (!isAdvanced && !separateAppearances && isGuidedRole(role) && isThemeEditorColor(value)) {
+        const managed = getManagedEditorColors(activeAppearance, nextColors);
+        const { rail, accent, canvas } = mineThemeSeedOf(managed, activeAppearance);
+        const followed = counterpartSeed(
+          { rail, accent, ...(role === "canvas" ? { canvas } : {}) },
+          otherAppearance,
+        );
+        return {
+          ...current,
+          [activeAppearance]: managed,
+          [otherAppearance]: buildMineThemeColors(
+            {
+              ...mineThemeSeedOf(current[otherAppearance], otherAppearance),
+              chip: undefined,
+              ...followed,
+            },
+            otherAppearance,
+          ),
+        };
+      }
       const shouldManageColors =
         !isAdvanced &&
-        THEME_EDITOR_SIMPLE_ROLES.includes(role) &&
+        isGuidedRole(role) &&
+        isThemeEditorColor(value) &&
         hasValidSimpleEditorColors(nextColors);
 
       return {
         ...current,
         [activeAppearance]: isAdvanced
-          ? updateThemeColorFamily(activeAppearance, current[activeAppearance], role, value)
+          ? role === "rail"
+            ? nextColors
+            : updateThemeColorFamily(activeAppearance, current[activeAppearance], role, value)
           : shouldManageColors
             ? getManagedEditorColors(activeAppearance, nextColors)
             : nextColors,
       };
     });
-    if (!isAdvanced && THEME_EDITOR_SIMPLE_ROLES.includes(role) && isThemeEditorColor(value)) {
+    if (!isAdvanced && isGuidedRole(role) && isThemeEditorColor(value)) {
       setSimpleColorsDirtyByAppearance((current) => ({
         ...current,
         [activeAppearance]: true,
@@ -770,6 +810,26 @@ export function ThemeEditorPanel({
     };
   }, [clearInspectorSelection, isInspecting, open, selectThemeRole, messages]);
 
+  // Personal build: a photo's rail and accent, for both sides when linked, else the side shown.
+  const applyPhotoColors = (seed: PhotoThemeSeed) => {
+    const sides: ReadonlyArray<ThemeAppearance> = separateAppearances
+      ? [activeAppearance]
+      : ["light", "dark"];
+    setColorsByAppearance((current) => {
+      const next = { ...current };
+      for (const appearance of sides) {
+        next[appearance] = photoColorsFor(current[appearance], appearance, seed);
+      }
+      return next;
+    });
+  };
+
+  // A new photo sets the colors only when linked, so hand-tuned sides are never rewritten.
+  const handlePhotoChange = (next: string | undefined, seed: PhotoThemeSeed | null) => {
+    setBackdrop(next);
+    if (seed && !isAdvanced && !separateAppearances) applyPhotoColors(seed);
+  };
+
   const handleAdvancedChange = (checked: boolean) => {
     setIsAdvanced(checked);
     if (checked) return;
@@ -866,6 +926,9 @@ export function ThemeEditorPanel({
             messages,
           ),
           ...(mergeTarget.collection ? { collection: mergeTarget.collection } : {}),
+          ...((backdrop ?? mergeTarget.backdrop)
+            ? { backdrop: backdrop ?? mergeTarget.backdrop }
+            : {}),
         });
         retiredTheme = editingTheme;
         retireMergedTheme(editingTheme, mergeTarget);
@@ -890,6 +953,7 @@ export function ThemeEditorPanel({
             messages,
           ),
           ...(editingTheme.collection ? { collection: editingTheme.collection } : {}),
+          ...(backdrop ? { backdrop } : {}),
         });
       } else if (mergeTarget) {
         if (takenAppearances.includes(activeAppearance)) {
@@ -918,22 +982,27 @@ export function ThemeEditorPanel({
             messages,
           ),
           ...(mergeTarget.collection ? { collection: mergeTarget.collection } : {}),
+          ...((backdrop ?? mergeTarget.backdrop)
+            ? { backdrop: backdrop ?? mergeTarget.backdrop }
+            : {}),
         });
       } else {
-        savedTheme = installCustomTheme(
-          parseThemeFile(
+        // Personal build: a guided theme is made with both appearances at once.
+        savedTheme = installCustomTheme({
+          ...parseThemeFile(
             {
               version: THEME_FILE_VERSION,
               name,
-              appearance: activeAppearance,
-              colors: colorsForSave[activeAppearance],
-              ...(isAdvanced ? {} : { managed: true }),
+              appearance: isAdvanced ? activeAppearance : "light",
+              colors: colorsForSave[isAdvanced ? activeAppearance : "light"],
+              ...(isAdvanced ? {} : { variants: { dark: colorsForSave.dark }, managed: true }),
               ...(cssForSave ? { css: cssForSave } : {}),
               syntax: seedSyntax,
             },
             messages,
           ),
-        );
+          ...(backdrop ? { backdrop } : {}),
+        });
       }
       if (
         !onSaved(savedTheme, {
@@ -993,31 +1062,53 @@ export function ThemeEditorPanel({
       </Toggle>
     );
     if (lockReason === null) return button;
-    return <SharedTooltipTrigger render={button} label={lockReason} />;
+    return (
+      <Tooltip>
+        <TooltipTrigger render={button} />
+        <TooltipPopup>{lockReason}</TooltipPopup>
+      </Tooltip>
+    );
   };
 
+  const otherAppearanceLabel = activeAppearance === "light" ? "Dark" : "Light";
   const renderAppearanceButtons = () => (
-    <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] items-center gap-3">
-      <span className="text-sm font-medium">
-        <T>Appearance</T>
-      </span>
-      <ToggleGroup
-        aria-label={gt`Theme appearance`}
-        variant="segmented"
-        value={[activeAppearance]}
-        onValueChange={(next) => {
-          const appearance = next[0];
-          if (
-            (appearance === "light" || appearance === "dark") &&
-            appearanceLockReason(appearance) === null
-          ) {
-            setActiveAppearance(appearance);
-          }
-        }}
-      >
-        {renderAppearanceButton("light")}
-        {renderAppearanceButton("dark")}
-      </ToggleGroup>
+    <div className="space-y-1.5">
+      <div className="flex items-center gap-3">
+        <ToggleGroup
+          aria-label={gt`Theme appearance`}
+          variant="segmented"
+          value={[activeAppearance]}
+          onValueChange={(next) => {
+            const appearance = next[0];
+            if (
+              (appearance === "light" || appearance === "dark") &&
+              appearanceLockReason(appearance) === null
+            ) {
+              setActiveAppearance(appearance);
+            }
+          }}
+        >
+          {renderAppearanceButton("light")}
+          {renderAppearanceButton("dark")}
+        </ToggleGroup>
+        {isAdvanced ? null : (
+          <label className="ml-auto flex shrink-0 cursor-pointer items-center gap-2 text-sm font-medium">
+            <span>Set separately</span>
+            <Switch
+              aria-label="Set light and dark colors separately"
+              checked={separateAppearances}
+              onCheckedChange={(checked) => setSeparateAppearances(Boolean(checked))}
+            />
+          </label>
+        )}
+      </div>
+      {isAdvanced ? null : (
+        <p className="text-xs text-muted-foreground">
+          {separateAppearances
+            ? `Changes apply to ${activeAppearance} only.`
+            : `Showing ${activeAppearance}. ${otherAppearanceLabel} follows your changes.`}
+        </p>
+      )}
     </div>
   );
 
@@ -1029,7 +1120,7 @@ export function ThemeEditorPanel({
         </h3>
         {isAdvanced ? null : (
           <p className="text-xs text-muted-foreground">
-            <T>Two colors, rest derived</T>
+            <T>Three colors, the rest follow</T>
           </p>
         )}
       </div>
@@ -1103,8 +1194,36 @@ export function ThemeEditorPanel({
           ).includes(query),
       ),
     })).filter((group) => group.families.length > 0);
+    // Personal build: "rail" is not one of upstream's roles, so its row mirrors ThemeColorField here.
+    const railValue =
+      colorsByAppearance[activeAppearance].rail ?? colorsByAppearance[activeAppearance].sidebar;
+    const railField = (
+      <div className="flex min-h-11 min-w-0 items-center gap-2 rounded-lg px-2 py-1.5">
+        <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">Primary</span>
+        <div className="ml-auto flex shrink-0 items-center gap-2">
+          <ThemeColorPicker
+            label="Primary"
+            onChange={(value) => updateColor("rail", value)}
+            onEditCancel={cancelColorEdit}
+            onEditStart={startColorEdit}
+            value={isThemeEditorColor(railValue) ? railValue : "#000000"}
+          />
+          <Input
+            aria-invalid={!isThemeEditorColor(railValue)}
+            aria-label="Primary hex value"
+            className="w-28 shrink-0"
+            font="mono"
+            nativeInput
+            onChange={(event) => updateColor("rail", event.currentTarget.value)}
+            size="compact"
+            value={railValue}
+          />
+        </div>
+      </div>
+    );
     return isAdvanced ? (
       <div className="space-y-5">
+        {railField}
         {groups.map((group) => (
           <section className="space-y-2" key={group.id}>
             <h4 className="text-sm font-medium text-foreground">{messages(group.title)}</h4>
@@ -1119,6 +1238,7 @@ export function ThemeEditorPanel({
       </div>
     ) : (
       <div className="grid gap-1">
+        {railField}
         {THEME_EDITOR_SIMPLE_ROLES.map((role) => (
           <ThemeColorField
             key={role}
@@ -1322,16 +1442,22 @@ export function ThemeEditorPanel({
 
       {isMinimized ? null : (
         <>
-          <div className="min-h-0 flex-1 space-y-3 overflow-y-auto py-3 pl-3 pr-1.5">
+          <div className="scrollbar-gutter-stable min-h-0 flex-1 space-y-3 overflow-y-auto py-3 pl-3 pr-1.5">
             {renderNameField()}
             {error ? (
               <p aria-live="polite" className="text-sm text-destructive">
                 {error}
               </p>
             ) : null}
-            {renderAppearanceButtons()}
+            <ThemePhotoField
+              photo={backdrop}
+              picksColors={!isAdvanced && !separateAppearances}
+              onChange={handlePhotoChange}
+              {...(isAdvanced ? {} : { onUseColors: applyPhotoColors })}
+            />
             <div className="space-y-3">
               {renderColorsHeader()}
+              {renderAppearanceButtons()}
               {renderColorFields()}
             </div>
             <div className="space-y-2">
