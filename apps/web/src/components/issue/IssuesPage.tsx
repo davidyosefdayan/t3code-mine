@@ -37,7 +37,7 @@ import {
   UsersIcon,
 } from "lucide-react";
 import * as Atom from "effect/reactivity/Atom";
-import { msg, T, useGT, useMessages, Var, plural, part } from "gt-react";
+import { msg, T, useGT, useMessages, Var } from "gt-react";
 import {
   Fragment,
   useEffect,
@@ -73,6 +73,10 @@ import {
 import { type MessageResolver, type Unresolved } from "~/i18n/messages";
 import { resolveFilterOptions } from "../pullRequest/pullRequestListOptions";
 import { IssueFiltersMenu } from "./IssueListFilterPickers";
+import { IssueListColumn, IssuesSidebarList, IssueTrackerGroup } from "./IssuesSidebarList";
+import { usePageSidebarSlot } from "../page/pageSidebarSlot";
+import { IssuePageFrame, useOpenPullRequestPage } from "./IssuePage";
+import { keepOnlySelectedSurface } from "../page/singleOpenSurface";
 import { issueFilterProjects, issueListTargets, issueProjectKeys } from "./issuesSearch.logic";
 import { ISSUE_SAVED_VIEWS } from "./issueSavedViews";
 import { SavedViewsMenu } from "~/components/SavedViewsMenu";
@@ -224,6 +228,8 @@ export function IssuesPage() {
   const projects = useProjects();
   const issuesSupported = useIssuesSupported();
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
+  const sidebarSlot = usePageSidebarSlot();
+  const openPullRequestPage = useOpenPullRequestPage();
 
   const capableEnvironments = environments.filter(
     (environment) => environment.serverConfig?.environment.capabilities.issues === true,
@@ -507,6 +513,7 @@ export function IssuesPage() {
   const selectEntry = (entry: Omit<IssueRowTarget, "host"> & { readonly host?: string }) => {
     if (rightPanelRef === null) return;
     useRightPanelStore.getState().openIssue(rightPanelRef, entry);
+    if (sidebarSlot !== null) keepOnlySelectedSurface(rightPanelRef);
     updateSearch({
       selectedEnvironmentId: entry.environmentId,
       selectedProjectId: entry.projectId,
@@ -542,7 +549,9 @@ export function IssuesPage() {
       scope: search.scope,
       key: search.key,
     });
+    if (sidebarSlot !== null) keepOnlySelectedSurface(rightPanelRef);
   }, [
+    sidebarSlot,
     rightPanelRef,
     search.tracker,
     search.scope,
@@ -665,7 +674,7 @@ export function IssuesPage() {
       </EmptyHeader>
     </Empty>
   ) : (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col">
       {list.error ? (
         <div className="flex items-center justify-between gap-3 rounded-lg border border-warning/30 bg-warning-surface px-3 py-2 text-xs">
           <span>
@@ -682,24 +691,13 @@ export function IssuesPage() {
         const presentation = issueTrackerPresentation(group.tracker.tracker);
         const showScope = new Set(group.rows.map((row) => row.scope.toLowerCase())).size > 1;
         return (
-          <section key={issueTrackerKey(group.tracker)} className="flex flex-col gap-1">
-            <h2 className="flex min-w-0 items-center gap-1.5 whitespace-nowrap px-3 text-xs font-medium text-muted-foreground">
-              <presentation.Icon aria-hidden className="size-3.5 shrink-0" />
-              <span className="shrink-0">{presentation.providerName}</span>
-              <span className="min-w-0 truncate font-normal">
-                {presentation.providerName.toLowerCase() !== group.tracker.host
-                  ? `· ${group.tracker.host} `
-                  : null}
-                ·{" "}
-                {gt`${plural(
-                  { count: group.tracker.projectCount },
-                  {
-                    one: part`${{ count: group.tracker.projectCount }} project`,
-                    other: part`${{ count: group.tracker.projectCount }} projects`,
-                  },
-                )}`}
-              </span>
-            </h2>
+          <IssueTrackerGroup
+            key={issueTrackerKey(group.tracker)}
+            trackerKey={issueTrackerKey(group.tracker)}
+            tracker={group.tracker}
+            presentation={presentation}
+            count={group.rows.length}
+          >
             {!group.tracker.configured ? (
               <p className="px-3 text-sm text-muted-foreground">
                 {group.tracker.detail === null
@@ -768,19 +766,47 @@ export function IssuesPage() {
                 </Fragment>
               );
             })}
-          </section>
+          </IssueTrackerGroup>
         );
       })}
     </div>
   );
 
+  const IssueDetailFrame = sidebarSlot === null ? RightPanelTabs : IssuePageFrame;
   return (
     <SidebarInset
       {...workspaceAreaProps("issues", 1)}
       className="h-dvh min-h-0 overflow-hidden overscroll-y-none"
     >
       <div className="relative flex min-h-0 flex-1">
-        <div className="@container/issue-list flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden bg-background">
+        <IssueListColumn
+          sidebar={
+            sidebarSlot === null ? null : (
+              <IssuesSidebarList
+                slot={sidebarSlot}
+                search={search}
+                onSearch={updateSearch}
+                busy={
+                  (search.q ?? "") !== debouncedQuery ||
+                  (debouncedQuery.length > 0 && list.isPending)
+                }
+                refreshing={list.isPending}
+                onRefresh={list.refresh}
+                options={{
+                  state: resolveFilterOptions(STATE_TABS, resolve),
+                  involvement: resolveFilterOptions(INVOLVEMENT_TABS, resolve),
+                  sort: resolveFilterOptions(SORT_OPTIONS, resolve),
+                  host: hostOptions,
+                }}
+                filters={{ scopes: filterScopes, projects: filterProjects, hiddenProjects }}
+              >
+                {listBody}
+              </IssuesSidebarList>
+            )
+          }
+          idle={!presence.present}
+          className="@container/issue-list flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden bg-background"
+        >
           <WorkspacePageHeader
             electron={isElectron}
             reserveNativeControls={!rightPanelState.isOpen}
@@ -899,13 +925,13 @@ export function IssuesPage() {
               {listBody}
             </WorkspacePageContainer>
           </div>
-        </div>
+        </IssueListColumn>
 
         {presence.present &&
         renderedSurface &&
         panelEnvironmentId !== null &&
         rightPanelRef !== null ? (
-          <RightPanelTabs
+          <IssueDetailFrame
             ref={rightPanelTabsRef}
             mode="inline"
             open={rightPanelState.isOpen}
@@ -978,6 +1004,8 @@ export function IssuesPage() {
                   })}
                   url={renderedSurface.url}
                   onSelectPullRequest={(reference) => {
+                    if (sidebarSlot !== null)
+                      return openPullRequestPage(reference, panelEnvironmentId);
                     useRightPanelStore.getState().openPullRequest(rightPanelRef, {
                       projectId: reference.projectId,
                       repository: reference.repository,
@@ -1011,7 +1039,7 @@ export function IssuesPage() {
                 />
               )}
             </PullRequestMarkdownPanelContext>
-          </RightPanelTabs>
+          </IssueDetailFrame>
         ) : null}
       </div>
     </SidebarInset>

@@ -24,7 +24,7 @@ import {
   UserRoundIcon,
 } from "lucide-react";
 import { msg, T, useGT, useMessages, plural, part } from "gt-react";
-import { type ElementType, useState } from "react";
+import { type ElementType, type ReactElement, useState } from "react";
 
 import { textDirection } from "~/textDirection";
 import { getSourceControlPresentationForKind } from "~/sourceControlPresentation";
@@ -582,7 +582,10 @@ export function PullRequestFiltersMenu({
   projectEnvironmentId,
   unavailable,
   onProject,
+  renderTrigger,
 }: {
+  /** Personal build: the page's own trigger, such as the sidebar search bar's filter icon. */
+  renderTrigger?: ((filterCount: number) => ReactElement) | undefined;
   onOpenChange?: (open: boolean) => void;
   state: PullRequestListState;
   stateOptions: ReadonlyArray<PullRequestFilterOption<PullRequestListState>>;
@@ -657,7 +660,7 @@ export function PullRequestFiltersMenu({
   ];
   return (
     <Menu onOpenChange={onOpenChange}>
-      <MenuTrigger render={<Button variant="outline" />}>
+      <MenuTrigger render={renderTrigger?.(filterCount) ?? <Button variant="outline" />}>
         <ListFilterIcon className="size-4" />
         <span>
           <T>Filters</T>
