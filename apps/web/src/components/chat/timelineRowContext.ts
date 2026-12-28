@@ -53,6 +53,8 @@ export interface TimelineRowSharedState {
   onRespondToApproval:
     | ((requestId: RuntimeRequestId, decision: ProviderApprovalDecision) => Promise<unknown>)
     | undefined;
+  /** Personal build: rows render in the chat-style layout (chatTimelineRows.ts). */
+  chatStyle: boolean;
   onCiteAssistantText: ((citation: AssistantCitation) => boolean) | undefined;
   onAskAssistantTextInSideChat: ((citation: AssistantCitation) => boolean) | undefined;
   citationRequest: AssistantCitationTarget | null;

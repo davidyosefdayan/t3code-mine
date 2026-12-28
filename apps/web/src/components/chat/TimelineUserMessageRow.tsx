@@ -6,6 +6,7 @@ import { voiceMessageDuration } from "@t3tools/shared/speech";
 import type { MarkdownExtensions } from "~/markdown/wordsHast";
 import { part, plural, T, useGT, useMessages, Var } from "gt-react";
 import { findRevealRef } from "./markdownFindContext";
+import { USER_BUBBLE_CLASS_NAME } from "./ChatStyleRows";
 import {
   type EnvironmentId,
   type MessageId,
@@ -47,6 +48,7 @@ import {
   CalendarClockIcon,
   ChevronDownIcon,
   DownloadIcon,
+  EraserIcon,
   EyeIcon,
   type LucideIcon,
   MessagesSquareIcon,
@@ -70,6 +72,7 @@ import {
   SNAP_SHOT_ATTACHMENT_FRAME_CLASS,
   SnapShotAttachmentDetails,
 } from "./SnapShotAttachmentDetails";
+import { ChatEvent } from "./ChatEventRows";
 import { GuestMessageName, guestBubbleClassName } from "./guestMessageStyle";
 import { MessageCopyButton } from "./MessageCopyButton";
 import { promptLinkFor } from "../promptLinks/copyPromptLink";
@@ -388,9 +391,14 @@ function UserVideoAttachment({
 
 export function UserMessageRow({ row }: { row: Extract<TimelineRow, { kind: "message" }> }) {
   const ctx = use(TimelineRowCtx);
+  const gt = useGT();
   const item = row.projectedItem?.item;
   const modelSwitch = item?.type === "user_message" ? item.modelSwitch : undefined;
-  const note = useModelSwitchNote(ctx.activeThreadEnvironmentId, modelSwitch);
+  // Personal build: the chat layout shows the switch as its own update above the message.
+  const note = useModelSwitchNote(
+    ctx.activeThreadEnvironmentId,
+    ctx.chatStyle ? undefined : modelSwitch,
+  );
   const specialRow =
     ctx.workflowOpening?.messageId === row.message.id ? (
       <WorkflowOpeningBlock
@@ -409,7 +417,15 @@ export function UserMessageRow({ row }: { row: Extract<TimelineRow, { kind: "mes
     ) : null;
   return (
     <>
-      {item?.type === "user_message" && item.freshContext ? <FreshSessionRow /> : null}
+      {item?.type === "user_message" && item.freshContext ? (
+        ctx.chatStyle ? (
+          <div className="pb-4">
+            <ChatEvent icon={EraserIcon}>{gt`New session`}</ChatEvent>
+          </div>
+        ) : (
+          <FreshSessionRow />
+        )
+      ) : null}
       {specialRow ? (
         <>
           {specialRow}
@@ -449,6 +465,15 @@ function ThreadMovedRow(props: {
       </span>
     </span>
   );
+  if (use(TimelineRowCtx).chatStyle) {
+    return (
+      <ChatEvent icon={MonitorUpIcon}>
+        {fromLabel !== null
+          ? gt`Moved here from ${{ machine: fromLabel }}`
+          : gt`Moved here from another machine`}
+      </ChatEvent>
+    );
+  }
   const showDestination =
     toLabel !== null && (fromLabel === null || props.toEnvironmentId !== fromEnvironmentId);
   return (
@@ -502,7 +527,7 @@ function AutomationMessageRow({
 
   return (
     <div className="group flex flex-col items-end gap-1" data-user-message-attribution="automation">
-      <UserMessageDeliveryMarker row={row} />
+      <UserMessageDeliveryMarker row={row} unreadSteer={row.unreadSteer === true} />
       <div
         className={cn(
           "min-w-0 max-w-[80%] rounded-2xl bg-message text-message-foreground",
@@ -1138,12 +1163,16 @@ function UserTimelineRow({
           "flex justify-end",
           note ? "max-w-full shrink-0" : "w-full max-w-[80%] pe-1",
           floatActions && "@min-[37rem]:hidden",
-          ACTIONS_REVEAL_CLASS_NAME,
+          // Personal build: always visible under your chat bubble, so it doesn't end in a gap.
+          ctx.chatStyle && !folded && !floatActions
+            ? "items-center text-xs tabular-nums"
+            : ACTIONS_REVEAL_CLASS_NAME,
         )}
       >
         {messageActions}
       </div>
     ) : null;
+  const unreadSteer = row.unreadSteer === true || row.projectedItem?.item.status === "pending";
   return (
     <div
       className="group @container flex flex-col items-end gap-1"
@@ -1163,7 +1192,7 @@ function UserTimelineRow({
           <GuestMessageName name={userMessage.guestName} />
         </div>
       ) : null}
-      <UserMessageDeliveryMarker row={row} />
+      <UserMessageDeliveryMarker row={row} unreadSteer={unreadSteer} />
       {mediaAboveText ? (
         <div className="flex max-w-[80%] justify-end">
           {/* The heading leads the media so screen readers reach it before the images. */}
@@ -1186,15 +1215,35 @@ function UserTimelineRow({
       ) : null}
       <div
         className={cn(
-          "relative min-w-0 max-w-[80%] rounded-2xl text-message-foreground",
-          (mediaAboveText || filesAboveText || row.groupedWithPrevious) && "rounded-tr-md",
-          row.groupedWithNext && "rounded-br-md",
-          BUBBLE_CHIP_CLASS_NAME,
-          userMessage.attribution === "guest"
-            ? guestBubbleClassName(false)
-            : !mediaOnly && !fileCardsOnly && !audioOnly && "bg-message",
-          !folded && !mediaOnly && !fileCardsOnly && !audioOnly && "p-3",
-          folded && expanded && "w-full",
+          "relative min-w-0 max-w-[80%]",
+          // Personal build: your own messages are a theme-color bubble in the chat layout;
+          // guests keep upstream's guest bubble, and messages from agents its folded row.
+          // Media, file cards and voice notes sent alone keep upstream's bare shapes.
+          userMessage.attribution !== "guest" &&
+            ctx.chatStyle &&
+            !folded &&
+            !mediaOnly &&
+            !fileCardsOnly &&
+            !audioOnly
+            ? cn(
+                // A steer the agent has not read yet is a dashed outline in the bubble color,
+                // and fills in once the agent reads it.
+                unreadSteer
+                  ? "rounded-2xl rounded-br-md border-2 border-dashed border-(--message-action) px-4 py-2.5 text-(--message-action)"
+                  : USER_BUBBLE_CLASS_NAME,
+                (mediaAboveText || filesAboveText || row.groupedWithPrevious) && "rounded-tr-md",
+              )
+            : cn(
+                "rounded-2xl text-message-foreground",
+                (mediaAboveText || filesAboveText || row.groupedWithPrevious) && "rounded-tr-md",
+                row.groupedWithNext && "rounded-br-md",
+                BUBBLE_CHIP_CLASS_NAME,
+                userMessage.attribution === "guest"
+                  ? guestBubbleClassName(false)
+                  : !mediaOnly && !fileCardsOnly && !audioOnly && "bg-message",
+                !folded && !mediaOnly && !fileCardsOnly && !audioOnly && "p-3",
+                folded && expanded && "w-full",
+              ),
         )}
         data-user-message-bubble=""
       >
@@ -1398,7 +1447,13 @@ function UserTimelineRow({
 const ACTIONS_REVEAL_CLASS_NAME =
   "items-center text-xs tabular-nums opacity-0 transition-opacity duration-200 pointer-coarse:opacity-100 focus-within:opacity-100 group-hover:opacity-100 has-[[aria-describedby]]:opacity-100";
 
-function UserMessageDeliveryMarker({ row }: { row: Extract<TimelineRow, { kind: "message" }> }) {
+function UserMessageDeliveryMarker({
+  row,
+  unreadSteer,
+}: {
+  row: Extract<TimelineRow, { kind: "message" }>;
+  unreadSteer: boolean;
+}) {
   const gt = useGT();
   const intent = row.message.inputIntent;
   const delivery = resolveUserMessageDelivery({
@@ -1409,7 +1464,7 @@ function UserMessageDeliveryMarker({ row }: { row: Extract<TimelineRow, { kind: 
   if (delivery === null) return null;
   const failed = delivery.state === "failed";
   const cancelled = delivery.state === "cancelled";
-  const unread = delivery.state === "unread";
+  const unread = delivery.state === "unread" || (unreadSteer && !failed && !cancelled);
   const className =
     "me-1 flex items-center justify-end gap-1 text-xs leading-none text-muted-foreground";
   const problem = failed ? (

@@ -692,7 +692,10 @@ export function useQueuedRunEdit(input: {
       }
       return;
     }
-    if (error !== null) return;
+    if (error !== null) {
+      focusComposerSoon();
+      return;
+    }
     if (changedAfterSave) return;
     releaseDraftAttachments(newAttachments);
     clearEditDraft(editing.runId);

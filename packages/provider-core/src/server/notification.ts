@@ -266,7 +266,10 @@ function delegatedCompletionNotification(
 
 export function notificationTurnItem(
   item: OrchestrationV2TurnItem,
-  message: Pick<OrchestrationV2ConversationMessage, "notification" | "delegatedCompletion">,
+  message: Pick<
+    OrchestrationV2ConversationMessage,
+    "notification" | "delegatedCompletion" | "handledQuietly"
+  >,
   tasks: ReadonlyArray<OrchestrationV2Subagent>,
 ): OrchestrationV2TurnItem {
   if (item.type !== "user_message") return item;
@@ -287,5 +290,10 @@ export function notificationTurnItem(
     modelSwitch: _modelSwitch,
     ...base
   } = item;
-  return { ...base, type: "notification", ...notification };
+  return {
+    ...base,
+    type: "notification",
+    ...notification,
+    ...(message.handledQuietly === undefined ? {} : { handledQuietly: message.handledQuietly }),
+  };
 }

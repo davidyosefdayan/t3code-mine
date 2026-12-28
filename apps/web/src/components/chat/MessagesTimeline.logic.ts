@@ -1,5 +1,6 @@
 import * as DateTime from "effect/DateTime";
 import { type M, mSource, msg, plural, part } from "gt-react";
+import type { ChatSender } from "./chatTimelineModel";
 import {
   selectRetainedTurnFoldAssistantIds,
   turnItemFoldReplyEntry,
@@ -77,6 +78,7 @@ import {
   isCompactionCommandMessage,
   isOrchestrationV2WorkActive,
   type OrchestrationV2IdleCompaction,
+  type OrchestrationV2ModelSwitch,
   type OrchestrationV2ThreadReference,
   type OrchestrationV2ProjectedTurnItem,
 } from "@t3tools/contracts/orchestrationV2";
@@ -510,7 +512,8 @@ export function resolveTimelineMinimapHasPersistentGutter(sideGutter: number): b
   return sideGutter >= TIMELINE_MINIMAP_PERSISTENT_GUTTER;
 }
 
-const TIMELINE_MINIMAP_HIT_STRIP_LEFT = 32;
+// Personal build: no sidebar restore handle to clear, so the ticks keep upstream's earlier 12px.
+const TIMELINE_MINIMAP_HIT_STRIP_LEFT = 12;
 const TIMELINE_MINIMAP_HIT_STRIP_MAX_WIDTH = 40;
 const TIMELINE_MINIMAP_NAVIGATION_REACH = 14;
 
@@ -519,7 +522,6 @@ export function resolveTimelineMinimapHitStrip(measuredSideGutter: number) {
     ? Math.max(0, Math.floor(measuredSideGutter))
     : 0;
   if (sideGutter < TIMELINE_MINIMAP_HIT_STRIP_LEFT + TIMELINE_MINIMAP_NAVIGATION_REACH) {
-    // Keep a hover target in the gutter, to the left of the sidebar restore handle.
     return { left: 0, width: Math.min(8, sideGutter) };
   }
   return {
@@ -574,6 +576,10 @@ const LIVE_ACTIVITY_ROW_ID = "live-activity-row";
 export type MessagesTimelineRow = MessagesTimelineRowContent & {
   readonly continuesWorkLog?: boolean;
   readonly historyEndOrdinal?: number | undefined;
+  /** Personal build: shown inside an opened chat work line, on its rail (chatTimelineRows.ts). */
+  readonly chatStep?: boolean | "first";
+  /** Personal build: room above a row that follows a work line or its steps in the chat layout. */
+  readonly chatGap?: "small" | "large" | undefined;
 };
 
 export function timelineRowHistoryEndOrdinal(row: MessagesTimelineRow): number | undefined {
@@ -675,6 +681,9 @@ type MessagesTimelineRowContent =
       runId: RunId;
       label: string;
       expanded: boolean;
+      /** Personal build: the agent the chat layout names, and the run its synthetic key stands for. */
+      sender?: ChatSender | null;
+      foldsRunId?: RunId;
     }
   | {
       kind: "attempt-fold";
@@ -720,6 +729,10 @@ type MessagesTimelineRowContent =
       groupedWithPrevious?: boolean;
       /** Set when the message above is a steer too, so the label shows once. */
       continuesSteer?: boolean;
+      /** Personal build: a bubble in the chat layout, with its meta row. */
+      chat?: "answer" | "to-user";
+      /** Personal build: sent mid-turn, and the agent has not read it yet. */
+      unreadSteer?: boolean;
     }
   | {
       kind: "assistant-meta";
@@ -738,6 +751,8 @@ type MessagesTimelineRowContent =
       subagents?: ReadonlyArray<OrchestrationV2ProjectedTurnItem>;
       agentDisclosure?: AgentDisclosure | undefined;
       resourceSummary?: boolean;
+      /** Personal build: the agent you stopped, in the chat layout. */
+      sender?: ChatSender | null;
       /** On a stopped run's result, the thread whose agent asked for the stop. */
       stoppedBy?: OrchestrationV2ThreadReference | undefined;
     }
@@ -773,6 +788,49 @@ type MessagesTimelineRowContent =
       itemId: TurnItemId;
       revision: string;
       mcpApp: McpAppReference;
+    }
+  // Personal build: chat-style rows (chatTimelineRows.ts).
+  | {
+      /** A working stretch's "Working for" line, folding the live steps under it. */
+      kind: "chat-work";
+      id: string;
+      createdAt: string | null;
+      label: string;
+      expanded: boolean;
+      sender: ChatSender | null;
+      /** No step yet. */
+      empty: boolean;
+    }
+  | {
+      /** The agent's name over a message it wrote without any work to fold. */
+      kind: "chat-name";
+      id: string;
+      createdAt: string;
+      sender: ChatSender;
+    }
+  | {
+      /** The model or effort changed for the message below. */
+      kind: "chat-switch";
+      id: string;
+      createdAt: string;
+      to: ChatSender;
+      /** Set when only the effort may differ. */
+      modelSwitch: OrchestrationV2ModelSwitch | undefined;
+    }
+  | { kind: "chat-moved"; id: string; createdAt: string }
+  | { kind: "chat-unread"; id: string; createdAt: string; count: number }
+  | {
+      /** Plain words among the steps: what the agent said about an update it kept quiet. */
+      kind: "chat-note";
+      id: string;
+      createdAt: string;
+      text: string;
+    }
+  | {
+      /** Where the answer will appear while the agent works. */
+      kind: "chat-typing";
+      id: string;
+      createdAt: string | null;
     };
 
 export interface StableMessagesTimelineRowsState {
@@ -826,7 +884,8 @@ export function resolveAssistantMessageCopyState({
   };
 }
 
-function deriveTerminalAssistantMessageIds(timelineEntries: ReadonlyArray<TimelineEntry>) {
+// Personal build: shared with the chat-style rows (chatTimelineRows.ts).
+export function deriveTerminalAssistantMessageIds(timelineEntries: ReadonlyArray<TimelineEntry>) {
   const lastAssistantMessageIdByResponseKey = new Map<string, string>();
   let nullTurnResponseIndex = 0;
 
@@ -988,7 +1047,7 @@ function deriveSupersededAttemptFolds(
 }
 
 // After send, the previous turn stays active until the server creates its replacement.
-function deriveUnsettledRunId(
+export function deriveUnsettledRunId(
   latestRun: TimelineLatestRun | null,
   runningRunId: RunId | null = null,
 ): RunId | null {
@@ -1052,6 +1111,14 @@ function timelineEntryFoldRunId(entry: TimelineEntry, runlessKey: RunId | null):
     return entry.projectedItem.item.runId ?? runlessKey;
   }
   return null;
+}
+
+// Personal build: the chat layout turns the agent's send_to_user calls into messages
+// with this id prefix (chatTimelineRows.ts); like your answers, no fold hides them.
+export const MESSAGE_TO_USER_ID_PREFIX = "to-user:";
+
+function timelineEntryIsMessageToUser(entry: TimelineEntry): boolean {
+  return entry.kind === "message" && entry.message.id.startsWith(MESSAGE_TO_USER_ID_PREFIX);
 }
 
 function timelineEntryIsSteer(entry: TimelineEntry): boolean {
@@ -1479,8 +1546,16 @@ function deriveTurnFolds(input: {
       : group.entries.length;
     // Folded dividers lose their place in the turn, so only the latest stays visible.
     const visibleCompactionId = group.entries.findLast(timelineEntryIsCompaction)?.id;
+    // Personal build: a finished subagent's wake folds into this turn, but the turn's own
+    // reply to your message stays in view rather than hiding behind the wake's later one.
+    const ownReply = group.entries.findLast(
+      (entry) =>
+        entry.kind === "message" &&
+        entry.message.runId === runId &&
+        input.terminalAssistantMessageIds.has(entry.message.id),
+    );
     for (const [index, entry] of group.entries.entries()) {
-      if (entry === terminalEntry) {
+      if (entry === terminalEntry || entry === ownReply) {
         continue;
       }
       const isCompaction = timelineEntryIsCompaction(entry);
@@ -1506,6 +1581,7 @@ function deriveTurnFolds(input: {
         continue;
       }
       if (entry.kind === "work" && entry.entry.questionAnswer !== undefined) continue;
+      if (timelineEntryIsMessageToUser(entry)) continue;
       hiddenEntryIds.add(entry.id);
     }
     if (hiddenEntryIds.size === 0) {
@@ -1896,8 +1972,10 @@ function timelineRowEntries(
         message.id === input.revealedMessageId ||
         steerAnswerIds.has(message.id) ||
         retainedReplyIds.has(entry.id) ||
+        timelineEntryIsMessageToUser(entry) ||
         ((terminalIds.has(message.id) || foldRetainedIds.has(entry.id)) &&
-          index < answeringFrom &&
+          // Personal build: a finished run's answer stays while the agent works on its own.
+          (index < answeringFrom || (answeringRunId !== null && message.runId !== null)) &&
           (answeringRunId === null || message.runId !== answeringRunId))
       );
     });
@@ -3010,15 +3088,23 @@ export function deriveMessagesTimelineRows(
     if (timelineRowIsWorkLog(row) && timelineRowIsWorkLog(result[index + 1])) {
       return { ...row, continuesWorkLog: true };
     }
-    if (!timelineRowIsOwnUserMessage(row)) return row;
-    const previous = result[index - 1];
-    const groupedWithNext = timelineRowIsOwnUserMessage(result[index + 1]);
-    const groupedWithPrevious = timelineRowIsOwnUserMessage(previous);
-    const continuesSteer =
-      groupedWithPrevious && messageIsSteer(row.message) && messageIsSteer(previous.message);
-    if (!groupedWithNext && !groupedWithPrevious) return row;
-    return { ...row, groupedWithNext, groupedWithPrevious, continuesSteer };
+    return groupOwnUserMessage(row, result[index - 1], result[index + 1]);
   });
+}
+
+/** Back-to-back messages from you stack as one burst. Also used by the chat layout's rows. */
+export function groupOwnUserMessage(
+  row: MessagesTimelineRow,
+  previous: MessagesTimelineRow | undefined,
+  next: MessagesTimelineRow | undefined,
+): MessagesTimelineRow {
+  if (!timelineRowIsOwnUserMessage(row)) return row;
+  const groupedWithNext = timelineRowIsOwnUserMessage(next);
+  const groupedWithPrevious = timelineRowIsOwnUserMessage(previous);
+  const continuesSteer =
+    groupedWithPrevious && messageIsSteer(row.message) && messageIsSteer(previous.message);
+  if (!groupedWithNext && !groupedWithPrevious) return row;
+  return { ...row, groupedWithNext, groupedWithPrevious, continuesSteer };
 }
 
 function timelineRowIsOwnUserMessage(
@@ -3322,16 +3408,21 @@ function isStreamingThoughtUpdate(previous: WorkLogEntry, next: WorkLogEntry): b
   return shallow(rest, nextRest);
 }
 
-export function deriveMessagesTimelineRowsWithState(
-  input: MessagesTimelineRowsInput,
+export function deriveMessagesTimelineRowsWithState<Input extends MessagesTimelineRowsInput>(
+  input: Input,
   previous: MessagesTimelineRowsProjection | null = null,
+  // Personal build: the chat-style layout derives its own rows (chatTimelineRows.ts).
+  derive: (
+    input: Input,
+    resolve: MessageResolver,
+  ) => MessagesTimelineRow[] = deriveMessagesTimelineRows,
   resolve: MessageResolver = mSource,
 ): MessagesTimelineRowsProjection {
   return {
     input,
     rows:
       (previous === null ? null : replaceStreamingMessageRows(input, previous)) ??
-      deriveMessagesTimelineRows(input, resolve),
+      derive(input, resolve),
   };
 }
 
@@ -3362,7 +3453,15 @@ function sameWorkEntries(a: ReadonlyArray<WorkLogEntry>, b: ReadonlyArray<WorkLo
 }
 
 function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean {
-  if (a.kind !== b.kind || a.id !== b.id || a.continuesWorkLog !== b.continuesWorkLog) return false;
+  // Personal build: chatStep and chatGap (chatTimelineRows.ts).
+  if (
+    a.kind !== b.kind ||
+    a.id !== b.id ||
+    a.continuesWorkLog !== b.continuesWorkLog ||
+    a.chatStep !== b.chatStep ||
+    a.chatGap !== b.chatGap
+  )
+    return false;
 
   switch (a.kind) {
     case "working":
@@ -3405,7 +3504,10 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
         a.createdAt === bf.createdAt &&
         a.label === bf.label &&
         a.expanded === bf.expanded &&
-        (a.kind !== "turn-fold" || (bf.kind === "turn-fold" && shallow(a.agents, bf.agents))) &&
+        (a.kind !== "turn-fold" ||
+          (bf.kind === "turn-fold" &&
+            shallow(a.agents, bf.agents) &&
+            shallow(a.sender, bf.sender))) &&
         anchors.length === nextAnchors.length &&
         anchors.every((id, index) => id === nextAnchors[index])
       );
@@ -3469,6 +3571,7 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
       return (
         a.projectedItem === (b as typeof a).projectedItem &&
         a.resourceSummary === (b as typeof a).resourceSummary &&
+        shallow(a.sender, (b as typeof a).sender) &&
         a.stoppedBy === (b as typeof a).stoppedBy &&
         shallow(a.agentDisclosure, (b as typeof a).agentDisclosure) &&
         Equal.equals(a.subagents, (b as typeof a).subagents)
@@ -3479,6 +3582,7 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
       return (
         a.isExpandedToolGroup === bw.isExpandedToolGroup &&
         a.displayLabel === bw.displayLabel &&
+        a.continuesWorkLog === bw.continuesWorkLog &&
         sameWorkEntries(a.groupedEntries, bw.groupedEntries)
       );
     }
@@ -3524,9 +3628,41 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
         a.revertTurnCount === bm.revertTurnCount &&
         a.groupedWithNext === bm.groupedWithNext &&
         a.groupedWithPrevious === bm.groupedWithPrevious &&
-        a.continuesSteer === bm.continuesSteer
+        a.continuesSteer === bm.continuesSteer &&
+        a.chat === bm.chat
       );
     }
+
+    case "chat-work": {
+      const bc = b as typeof a;
+      return (
+        a.createdAt === bc.createdAt &&
+        a.label === bc.label &&
+        a.expanded === bc.expanded &&
+        a.empty === bc.empty &&
+        shallow(a.sender, bc.sender)
+      );
+    }
+
+    case "chat-name":
+      return shallow(a.sender, (b as typeof a).sender);
+
+    case "chat-switch": {
+      const bc = b as typeof a;
+      return shallow(a.to, bc.to) && a.modelSwitch === bc.modelSwitch;
+    }
+
+    case "chat-note":
+      return a.text === (b as typeof a).text;
+
+    case "chat-unread":
+      return a.count === (b as typeof a).count;
+
+    case "chat-moved":
+      return true;
+
+    case "chat-typing":
+      return a.createdAt === (b as typeof a).createdAt;
   }
 }
 
