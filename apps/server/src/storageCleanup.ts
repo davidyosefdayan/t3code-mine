@@ -7,6 +7,7 @@ import {
   type ThreadId,
 } from "@t3tools/contracts/baseSchemas";
 import { GitCommandError } from "@t3tools/contracts/git";
+import { isWaitingOnYouRequest } from "@t3tools/contracts/threadWaitingOnYou";
 import {
   OrchestrationV2AppThreadJson,
   OrchestrationV2ProviderSessionJson,
@@ -219,7 +220,9 @@ function threadIdle(
       thread.status === "cancelled" ||
       thread.status === "rolled_back") &&
     (thread.pendingBackgroundTasks?.length ?? 0) === 0 &&
-    thread.pendingRuntimeRequest === null &&
+    // Personal build: the Needs you stand-in isn't a real request.
+    (thread.pendingRuntimeRequest === null ||
+      isWaitingOnYouRequest(thread.pendingRuntimeRequest)) &&
     !threadHasQueuedTurnStart(thread, now) &&
     !heldForLimitRecovery(thread, now, settings)
   );
