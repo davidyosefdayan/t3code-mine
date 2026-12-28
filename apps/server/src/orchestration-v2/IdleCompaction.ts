@@ -1,4 +1,5 @@
 import {
+  isCompactionCommandMessage,
   isListedThreadLineage,
   type OrchestrationV2PendingBackgroundTask,
   type OrchestrationV2ThreadProjection,
@@ -82,8 +83,9 @@ export function idleCompactionWindow(
   if (latestRun === null || runOutcome(latestRun) !== "completed" || latestRun.completedAt === null)
     return null;
   const message = messages.find((candidate) => candidate.id === latestRun.userMessageId);
-  // Never compact a compaction, so one idle spell compacts at most once.
-  if (message === undefined || message.text.trim().toLowerCase() === "/compact") return null;
+  // Never compact a compaction, so one idle spell compacts at most once. Personal build: this
+  // includes Compact & send.
+  if (message === undefined || isCompactionCommandMessage(message)) return null;
   // Delegated children report later as their own message, so they never count as native work.
   const pendingNativeBackgroundWork = derivePendingBackgroundWork({
     latestRun,

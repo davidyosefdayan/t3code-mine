@@ -275,6 +275,7 @@ import {
 } from "../../provider/claudeUsageLimits.ts";
 import type { ManagedServerProvider } from "@t3tools/provider-core/server/snapshot";
 import {
+  STAY_QUIET_REMINDER,
   T3_CODE_BROWSER_TOOL_INSTRUCTIONS,
   T3_CODE_DEVICE_TOOL_INSTRUCTIONS_WITH_TOOL_SEARCH,
   t3CodeOrchestrationInstructions,
@@ -389,7 +390,9 @@ function isClaudeEnvTruthy(value: string | undefined): boolean {
 
 function claudeAutoCompactThreshold(autoCompactWindow: string, maxTokens: number | null) {
   const windowTokens = Number(autoCompactWindow);
-  return windowTokens > 0 && (maxTokens === null || windowTokens < maxTokens)
+  // Personal build: includes a limit equal to the model's. A chat's own limit changes while Claude
+  // runs, and Claude's own answer stays at the limit it started with.
+  return windowTokens > 0 && (maxTokens === null || windowTokens <= maxTokens)
     ? { autoCompactThreshold: windowTokens - CLAUDE_AUTO_COMPACT_RESERVE_TOKENS }
     : {};
 }
@@ -3016,6 +3019,35 @@ const subagentInstructions =
       },
     });
 
+const CLAUDE_STAY_QUIET_TOOL = "mcp__t3-code__t3_stay_quiet";
+
+// Personal build: Claude Code wakes itself for its own background work, so T3 has no prompt of its
+// own to add the reminder to.
+const remindWakeToStayQuiet: HookCallback = (hookInput) =>
+  Promise.resolve(
+    hookInput.hook_event_name === "UserPromptSubmit" &&
+      hookInput.prompt.trimStart().startsWith("<task-notification>")
+      ? {
+          hookSpecificOutput: {
+            hookEventName: "UserPromptSubmit",
+            additionalContext: STAY_QUIET_REMINDER,
+          },
+        }
+      : {},
+  );
+
+// Personal build: left alone, Claude Code answers a turn that ends on a tool call with "Your
+// previous response had no visible output. Please continue", so the agent writes the message it
+// just chose not to send, or finds more work to do. This ends the turn at the call.
+const endTurnWhenQuiet: HookCallback = (hookInput) =>
+  Promise.resolve(
+    hookInput.hook_event_name === "PostToolUse" &&
+      hookInput.tool_name === CLAUDE_STAY_QUIET_TOOL &&
+      /"quiet\\*":\s*true/u.test(encodeClaudeJson(hookInput.tool_response))
+      ? { continue: false, stopReason: "Handled quietly." }
+      : {},
+  );
+
 export function makeClaudeQueryOptions(input: {
   readonly modelSelection: ModelSelection;
   readonly modelCatalog?: ClaudeModelCatalog;
@@ -3145,6 +3177,7 @@ export function makeClaudeQueryOptions(input: {
               : { ENABLE_TOOL_SEARCH: input.toolSearchOverride }),
           },
         } as ClaudeSdkSettings);
+  const t3Tools = input.mcpServers?.[CLAUDE_T3_MCP_SERVER] !== undefined;
   const browserInstructions =
     input.mcpServers !== undefined && input.browserToolsAvailable === true;
   const deviceInstructions = input.mcpServers !== undefined && input.deviceToolsAvailable === true;
@@ -3212,7 +3245,7 @@ export function makeClaudeQueryOptions(input: {
           runtimePolicy: { cwd: input.cwd, workspace: input.workspace },
         }) +
           CLAUDE_BACKGROUND_MOVE_INSTRUCTIONS +
-          (input.mcpServers?.[CLAUDE_T3_MCP_SERVER] === undefined
+          (!t3Tools
             ? ""
             : t3CodeOrchestrationInstructions({
                 widgetRouting: input.homeWidgetsAvailable === true,
@@ -3226,9 +3259,15 @@ export function makeClaudeQueryOptions(input: {
         ...launchAppendSystemPrompt,
       ].join("\n\n"),
     },
-    ...(deviceInstructions || browserInstructions || input.onStop !== undefined
+    ...(t3Tools || deviceInstructions || browserInstructions || input.onStop !== undefined
       ? {
           hooks: {
+            ...(t3Tools
+              ? {
+                  UserPromptSubmit: [{ hooks: [remindWakeToStayQuiet] }],
+                  PostToolUse: [{ matcher: CLAUDE_STAY_QUIET_TOOL, hooks: [endTurnWhenQuiet] }],
+                }
+              : {}),
             ...(deviceInstructions || browserInstructions
               ? {
                   SubagentStart: [
@@ -3331,6 +3370,11 @@ export const CLAUDE_READ_ONLY_T3_MCP_ALLOWED_TOOLS: ReadonlyArray<string> = [
   "mcp__t3-code__html_render",
   "mcp__t3-code__send_to_user",
   "mcp__t3-code__t3_submit_output",
+  // Personal build: Needs you, compacting after the turn and staying quiet change only what
+  // the user sees, so they never ask.
+  "mcp__t3-code__t3_needs_you",
+  "mcp__t3-code__t3_compact_after_turn",
+  CLAUDE_STAY_QUIET_TOOL,
 ];
 
 // The name this adapter registers T3's MCP server under, and so the one Claude gives for it.
@@ -6288,7 +6332,8 @@ interface ActiveClaudeTurnContext {
   input: ProviderAdapter.ProviderAdapterTurnInput;
   // Loaded at turn start; a catalog refresh applies from the next turn.
   readonly modelCatalog: ClaudeModelCatalog;
-  readonly autoCompactWindow: string;
+  // Personal build: changes when the chat's compact limit changes mid-turn.
+  autoCompactWindow: string;
   readonly canPrepareCompaction: Deferred.Deferred<boolean>;
   nativeThreadId: string;
   readonly nativeTurnId: string;
@@ -6490,6 +6535,8 @@ interface ClaudeLiveQueryContext {
   pendingSelection: CompiledClaudeModelSelection | undefined;
   readonly program: string | undefined;
   readonly startedWithApiModelId: string;
+  // Personal build: the chat's compact limit this process runs with; null is the provider's.
+  compactWindow: number | null;
   readonly closed: Deferred.Deferred<void, never>;
   // The process is gone, but handling its exit can still wait for a replay to finish.
   streamEnded: boolean;
@@ -7256,6 +7303,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
     cwd: string | null,
     modelSelection: ModelSelection,
     launchArgSettings: ClaudeSdkSettings | undefined,
+    chatWindow?: number | null,
   ) {
     const launchEnvString = (name: string) => {
       const value = launchArgSettings?.env?.[name];
@@ -7285,6 +7333,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
       (entry) => typeof entry?.autoCompactEnabled === "boolean",
     );
     if (explicitEnabled?.autoCompactEnabled === false) return "";
+    if (chatWindow != null) return String(chatWindow);
     if (adapterOptions.settings.autoCompactWindow !== "")
       return adapterOptions.settings.autoCompactWindow;
     const validWindow = (value: unknown) => {
@@ -16231,7 +16280,8 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                     Effect.orElseSucceed(() => adapterOptions.settings.idleCompaction),
                   )
                 : adapterOptions.settings.idleCompaction;
-              if (idleCompaction === "off") {
+              // Personal build: only "When you return" (the global default) asks to compact on resume.
+              if (idleCompaction !== "onReturn" && idleCompaction !== "default") {
                 return { behavior: "completed" as const, result: "continue" as const };
               }
               const ageMinutes =
@@ -16542,6 +16592,37 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             ),
           );
 
+        // Personal build: a changed compact limit goes to the running process. Through env,
+        // since Claude ranks CLAUDE_CODE_AUTO_COMPACT_WINDOW above the autoCompactWindow setting.
+        const applyCompactWindowLive = Effect.fnUntraced(function* (
+          live: ClaudeLiveQueryContext,
+          turnInput: ProviderAdapter.ProviderAdapterTurnInput,
+        ) {
+          const window = turnInput.appThread.autoCompactWindow ?? null;
+          if (live.compactWindow === window) return;
+          const value =
+            window !== null
+              ? String(window)
+              : yield* resolveAutoCompactWindow(
+                  live.settingsCwd,
+                  turnInput.modelSelection,
+                  live.launchArgSettings,
+                );
+          // A null entry removes the variable, leaving Claude's own default.
+          const env = { CLAUDE_CODE_AUTO_COMPACT_WINDOW: value === "" ? null : value };
+          yield* live.query.applyFlagSettings({ env: env as Record<string, string> }).pipe(
+            Effect.tap(() =>
+              Effect.sync(() => {
+                live.compactWindow = window;
+              }),
+            ),
+            Effect.catchTags({
+              ClaudeAgentSdkQueryRunnerError: (cause) =>
+                Effect.logWarning("orchestration-v2.claude-compact-window-apply-failed", { cause }),
+            }),
+          );
+        });
+
         const openQuery = Effect.fnUntraced(function* (
           turnInput: ProviderAdapter.ProviderAdapterTurnInput,
           nativeThreadId: string,
@@ -16762,6 +16843,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
               !hasClaudeQueryEnded(existing) &&
               !existing.query.lostStdioRoute?.()
             ) {
+              yield* applyCompactWindowLive(existing, turnInput);
               return existing;
             }
           }
@@ -16875,7 +16957,14 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
               ? {}
               : { workspace: turnInput.runtimePolicy.workspace }),
             attachmentsDir,
-            settings: adapterOptions.settings,
+            // Personal build: the chat's own compact limit replaces the provider's.
+            settings:
+              turnInput.appThread.autoCompactWindow == null
+                ? adapterOptions.settings
+                : {
+                    ...adapterOptions.settings,
+                    autoCompactWindow: String(turnInput.appThread.autoCompactWindow),
+                  },
             promptSuggestions,
             ...(sdkSettings === undefined ? {} : { sdkSettings }),
             environment: claudeQueryEnvironment(
@@ -17018,6 +17107,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             pendingSelection: undefined,
             program,
             startedWithApiModelId: compiledSelection.apiModelId,
+            compactWindow: turnInput.appThread.autoCompactWindow ?? null,
             closed,
             lastTurn: null,
             promptEchoMode: "unknown",
@@ -17454,6 +17544,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
               querySession.settingsCwd,
               turnInput.modelSelection,
               querySession.launchArgSettings,
+              turnInput.appThread.autoCompactWindow,
             );
             const context: ActiveClaudeTurnContext = {
               input:
@@ -19125,6 +19216,30 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             );
             if (live === undefined) return;
             yield* applySessionTitle(live.query, live.nativeThreadId, title);
+          }),
+          applyAutoCompactWindow: Effect.fn("ClaudeAdapter.applyAutoCompactWindow")(function* ({
+            providerThread,
+            autoCompactWindow,
+          }) {
+            const live = Option.getOrUndefined(
+              yield* liveQueryForThread(providerThread).pipe(Effect.option),
+            );
+            const turn = yield* Ref.get(activeTurn);
+            // Without a running turn, the next turn's start applies it.
+            if (live === undefined || turn === null || turn.nativeThreadId !== live.nativeThreadId)
+              return;
+            const input = {
+              ...turn.input,
+              appThread: { ...turn.input.appThread, autoCompactWindow },
+            };
+            yield* applyCompactWindowLive(live, input);
+            turn.input = input;
+            turn.autoCompactWindow = yield* resolveAutoCompactWindow(
+              live.settingsCwd,
+              input.modelSelection,
+              live.launchArgSettings,
+              autoCompactWindow,
+            );
           }),
           mcpSignIn: {
             start: Effect.fn("ClaudeAdapter.mcpSignIn.start")(function* ({

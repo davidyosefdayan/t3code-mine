@@ -232,8 +232,10 @@ import { useTheme } from "../hooks/useTheme";
 import { copyActiveReference } from "../lib/copyThreadReference";
 import { subscribeSnapShotComposerFocus } from "../lib/desktopSnapShot";
 import { useMediaQuery } from "../hooks/useMediaQuery";
+import { useElementNarrowerThan } from "../hooks/useElementNarrowerThan";
 import { FileMetadataThreadProvider } from "../hooks/FileMetadataThreadProvider";
 import { useRightPanelSheetLayout } from "../hooks/useRightPanelSheetLayout";
+import { RIGHT_PANEL_INLINE_MIN_WORKSPACE_WIDTH } from "../rightPanelLayout";
 import { PopoverCreateHandle } from "./ui/popover";
 import {
   selectThreadPanelOpen,
@@ -387,6 +389,7 @@ import {
   PullRequestThreadDialogHost,
   RevertConfirmHost,
 } from "./chat/ChatOverlayHosts";
+import { collectChatMedia, withChatMedia } from "./chat/chatMediaGallery";
 import type { AssistantCitationRequest } from "./chat/AssistantCitationSource";
 import { useCitedHistory } from "./chat/citationProcedure";
 import type {
@@ -477,6 +480,7 @@ import {
 } from "../state/session";
 import { useAtomCommand } from "../state/use-atom-command";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
+import { useThreadAutoCompact } from "./chat/ThreadDetailsCompaction";
 import { useAtomQueryRunner } from "../state/use-atom-query-runner";
 import { observeResize } from "~/lib/observeResize";
 import { ThreadVisitWatermark } from "./chat/ThreadVisitWatermark";
@@ -984,11 +988,17 @@ export default function ChatView(props: ChatViewProps) {
     view.addEventListener("dragend", clearWorkspaceFileDrag);
     return () => view.removeEventListener("dragend", clearWorkspaceFileDrag);
   }, [isWorkspaceFileDragActive, view]);
-  const prefersPlanSidebarSheet = useRightPanelSheetLayout();
+  const [workspaceLayoutElement, setWorkspaceLayoutElement] = useState<HTMLDivElement | null>(null);
+  // Personal build: the app rail and page sidebar take room the viewport query can't see, so
+  // the panel also turns into a sheet when it would squeeze the chat under its minimum.
+  const workspaceTooNarrowForInlinePanel = useElementNarrowerThan(
+    workspaceLayoutElement,
+    RIGHT_PANEL_INLINE_MIN_WORKSPACE_WIDTH,
+  );
+  const prefersPlanSidebarSheet = useRightPanelSheetLayout() || workspaceTooNarrowForInlinePanel;
   const isMobileViewport = useMediaQuery("max-sm");
   // Focusing the composer without a tap raises the on-screen keyboard on touch devices.
   const isCoarsePointer = useMediaQuery({ pointer: "coarse" });
-  const [workspaceLayoutElement, setWorkspaceLayoutElement] = useState<HTMLDivElement | null>(null);
   const threadPanelPopoverAnchorRef = useRef<HTMLElement | null>(null);
   const [terminalUiLaunchContext, setTerminalUiLaunchContext] =
     useState<TerminalLaunchContext | null>(null);
@@ -3105,16 +3115,25 @@ export default function ChatView(props: ChatViewProps) {
     pendingUserInputs.length > 0;
   // A typed /compact queues behind a running turn, so only the immediate compaction waits for idle.
   const compactDisabled = compactThreadUnavailable || isWorking || missingWorkspace !== null;
+  // Personal build: the card's Compaction item.
+  const autoCompact = useThreadAutoCompact({
+    environmentId,
+    threadId: activeThread?.id ?? null,
+    projection: serverProjection,
+    settings,
+    providerInstanceId: activeProviderInstanceId ?? ProviderInstanceId.make("claudeAgent"),
+  });
   // The context window is the current conversation's, so neither a handoff destination nor
   // the fresh session armed by /clear inherits it.
   const resumeCompactionDeadlineMs =
     activeContextWindow &&
     pendingHandoff === null &&
     !freshSessionPending &&
+    // Personal build: the stale-chat Compact chip belongs to "When you return" only.
     resolveIdleCompaction(
       settings,
       activeProviderInstanceId ?? ProviderInstanceId.make("claudeAgent"),
-    ) !== "off" &&
+    ) === "onReturn" &&
     !resumeCompactionPermanentlyDismissed &&
     !nativeResumeCompactionDismissed &&
     !compactDisabled &&
@@ -3764,6 +3783,9 @@ export default function ChatView(props: ChatViewProps) {
   const onComposerCompactContextStable = useStableCallback(onCompactContext);
   // Rebuilt on every item update but only read from key handlers, so the composer can skip those.
   const readPromptHistoryStable = useStableCallback(readPromptHistory);
+  const compactFromThreadDetailsStable = useStableCallback(() =>
+    composerRef.current?.compactContext(),
+  );
   // Read from the projection the footer renders, so the scroll below sees the new message.
   const pendingGuestMessageIds =
     serverProjection?.thread.guestShare?.messages.flatMap((message) =>
@@ -3794,7 +3816,14 @@ export default function ChatView(props: ChatViewProps) {
     if (hasNewMessage && timelineLiveFollowEnabled) scrollToEnd(true);
   }, [routeThreadKey, pendingGuestMessageKey, timelineLiveFollowEnabled, scrollToEnd]);
   const onExpandTimelineImage = (preview: ExpandedImagePreview) => {
-    openExpandedImagePreview(routeThreadKey, preview, true);
+    // Personal build: the lightbox browses every image and video in the chat. The
+    // list is built on click from the messages, since the timeline is virtualized.
+    const chatMedia = collectChatMedia(timelineMessages, {
+      environmentId: activeThreadRef?.environmentId ?? null,
+      threadRef: activeThreadRef ?? null,
+      cwd: gitCwd ?? undefined,
+    });
+    openExpandedImagePreview(routeThreadKey, withChatMedia(preview, chatMedia), true);
   };
   const onExpandTimelineImageStable = useStableCallback(onExpandTimelineImage);
   const onExpandDraftImage = useStableCallback((preview: ExpandedImagePreview) => {
@@ -3878,6 +3907,7 @@ export default function ChatView(props: ChatViewProps) {
     isServerThread && activeThread ? (
       <>
         <QueuedRunsControl
+          tray
           ref={queuedRunsControlRef}
           canOperateThread={canOperateThread}
           steerShortcut={steerShortcut}
@@ -3981,12 +4011,10 @@ export default function ChatView(props: ChatViewProps) {
     !hasThreadNow &&
     threadStatusLine === null &&
     pendingGuestMessageCount === 0 &&
-    !hasQueuedTurns &&
-    missingWorkspace === null ? (
-      pendingHandoff
-    ) : (
+    // Personal build: queued messages wait in a tray on the composer, not in the chat.
+    // Personal build: a model switch shows in the chat once the new model has done something.
+    missingWorkspace === null ? null : (
       <>
-        {pendingHandoff}
         {mergeBackPending ? (
           <div className="chat-content-lane">
             <PendingMergeBackRow />
@@ -4001,7 +4029,6 @@ export default function ChatView(props: ChatViewProps) {
             onFileOpen={openFileAttachmentStable}
           />
         ) : null}
-        {hasQueuedTurns ? queuedRunsControl : null}
         {missingWorkspace !== null && activeThreadRef !== null ? (
           <MissingWorkspaceWarning
             thread={activeThreadRef}
@@ -4231,7 +4258,7 @@ export default function ChatView(props: ChatViewProps) {
             {isElectron && rightPanelControlsAtRoot ? (
               <span
                 aria-hidden
-                className="pointer-events-none fixed top-[var(--workspace-controls-top)] right-[var(--workspace-controls-right)] h-[var(--workspace-topbar-height)] w-28 [-webkit-app-region:no-drag]"
+                className="pointer-events-none fixed top-[calc(var(--workspace-controls-top)+0.5rem)] right-[calc(var(--workspace-controls-right)+0.5rem)] h-[var(--workspace-topbar-height)] w-28 [-webkit-app-region:no-drag]"
               />
             ) : null}
             {!rightPanelControlsAtRoot && !rightPanelControlsInPanel ? panelLayoutControls : null}
@@ -4381,6 +4408,9 @@ export default function ChatView(props: ChatViewProps) {
                     )
                   }
                   listRef={legendListRef}
+                  // Personal build: the chat-style conversation (chat/chatTimelineRows.ts).
+                  chatStyle
+                  nextSender={pendingHandoffSelection ?? null}
                   runs={serverProjection?.runs ?? []}
                   latestRun={activeActivityRun}
                   announcedRun={announcedRun(activeActivityRun, serverProjection?.runs ?? [])}
@@ -4534,6 +4564,7 @@ export default function ChatView(props: ChatViewProps) {
                             ) : null}
                             {!composerMounted ? null : (
                               <ChatComposer
+                                queuedTray={hasQueuedTurns ? queuedRunsControl : null}
                                 onPromptEdit={prepareWorktreeOnEdit}
                                 canOperateThread={canOperateThread}
                                 reportedModelSelection={reportedModelSelection}
@@ -4894,6 +4925,9 @@ export default function ChatView(props: ChatViewProps) {
                     contextWindow: activeContextWindow,
                   }}
                   taskList={detailsTaskList}
+                  // Personal build: the composer's guarded /compact, offered where it can run.
+                  onCompactContext={compactDisabled ? undefined : compactFromThreadDetailsStable}
+                  autoCompact={autoCompact}
                 />
 
                 <PullRequestThreadDialogHost

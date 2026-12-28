@@ -18,6 +18,7 @@ import * as ServerSettings from "../serverSettings.ts";
 import { BackgroundCompactions } from "./BackgroundCompactionService.ts";
 import { idleCompactionWindow } from "./IdleCompaction.ts";
 import * as Orchestrator from "./Orchestrator.ts";
+import * as ProviderTurnControlService from "./ProviderTurnControlService.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ProviderSessionManager from "./ProviderSessionManager.ts";
 
@@ -32,10 +33,16 @@ function nextRunInThreadMs(task: ScheduledTask, threadId: ThreadId): number | nu
   return Number.isFinite(nextRunMs) ? nextRunMs : null;
 }
 
+// Personal build: the longest prompt cache Claude reports. Threads whose last run ended
+// within it may still be warm after a restart.
+const MAX_PROMPT_CACHE_MS = 60 * 60_000;
+
 /**
  * Sends `/compact` to an idle Claude thread shortly before its prompt cache expires, or right
  * away after a scheduled run when the next task to continue it runs after expiry (Codex's cache
- * never expires). Timers live in memory, so a restart skips compactions still waiting.
+ * never expires).
+ * Personal build: also as soon as a run ends when its agent asked (`t3_compact_after_turn`), and
+ * compactions still waiting at a restart are armed again.
  */
 export const make = Effect.gen(function* () {
   const orchestrator = yield* Orchestrator.OrchestratorV2;
@@ -44,6 +51,9 @@ export const make = Effect.gen(function* () {
   const scheduledTasks = yield* ScheduledTaskService.ScheduledTaskService;
   const backgroundCompactions = yield* BackgroundCompactions;
   const providerSessions = yield* ProviderSessionManager.ProviderSessionManagerV2;
+  const turnControl = yield* Effect.serviceOption(
+    ProviderTurnControlService.ProviderTurnControlServiceV2,
+  );
 
   /** When the task behind this message next continues the thread, or null to not compact for it. */
   const scheduledContinuation = Effect.fn("IdleCompactionService.scheduledContinuation")(function* (
@@ -68,7 +78,7 @@ export const make = Effect.gen(function* () {
       threadId: ThreadId,
       completedRun: {
         readonly id: RunId;
-        readonly userMessageId: MessageId;
+        readonly userMessageId: MessageId | null;
         readonly freshContext?: boolean | undefined;
       },
     ) {
@@ -84,6 +94,8 @@ export const make = Effect.gen(function* () {
         if (
           !claudeInstance ||
           mode === "off" ||
+          // Personal build: the chat's own switch.
+          thread.autoCompactDisabledAt != null ||
           !resolveProjectProviderInstanceEnabled(
             current,
             thread.projectId,
@@ -91,10 +103,14 @@ export const make = Effect.gen(function* () {
           )
         )
           return;
-        const scheduled = run.freshContext
-          ? null
-          : yield* scheduledContinuation(threadId, run.userMessageId);
-        if (mode !== "beforeCacheExpires" && scheduled === null) return;
+        // Personal build: the agent asked to compact once this run ends (`t3_compact_after_turn`).
+        const requested = thread.compactAfterRunId === run.id;
+        // A restart re-arm knows only the run id, so it skips the scheduled-task lookup.
+        const scheduled =
+          run.freshContext || run.userMessageId === null
+            ? null
+            : yield* scheduledContinuation(threadId, run.userMessageId);
+        if (mode !== "beforeCacheExpires" && scheduled === null && !requested) return;
         const activeProviderThreadIds =
           thread.activeProviderThreadId === null ? [] : [thread.activeProviderThreadId];
         const records = yield* projections.getThreadRecords(
@@ -127,7 +143,7 @@ export const make = Effect.gen(function* () {
         const recordsMode = resolveIdleCompaction(current, records.thread.providerInstanceId);
         if (
           recordsMode === "off" ||
-          (recordsMode !== "beforeCacheExpires" && scheduled === null) ||
+          (recordsMode !== "beforeCacheExpires" && scheduled === null && !requested) ||
           !resolveProjectProviderInstanceEnabled(
             current,
             records.thread.projectId,
@@ -148,7 +164,12 @@ export const make = Effect.gen(function* () {
         }
         const nowMs = DateTime.toEpochMillis(yield* DateTime.now);
         const window = idleCompactionWindow(records, nowMs);
-        if (window?.runId !== run.id) return;
+        if (window === null || window.runId !== run.id) return;
+        // Personal build: a compaction the agent asked for starts as soon as its turn ends.
+        const startMs =
+          requested && latestRun?.completedAt
+            ? Math.min(DateTime.toEpochMillis(latestRun.completedAt), window.startMs)
+            : window.startMs;
         // The next scheduled run would miss the cache, so compact while it is warm, unless
         // this run's own native background work is still running.
         let compactNow =
@@ -161,9 +182,9 @@ export const make = Effect.gen(function* () {
           const nextRuns = tasks.flatMap((task) => nextRunInThreadMs(task, threadId) ?? []);
           compactNow = nextRuns.length > 0 && nextRuns.every((runMs) => runMs > window.endMs);
         }
-        if (!compactNow && recordsMode !== "beforeCacheExpires") return;
-        if (!compactNow && nowMs < window.startMs) {
-          yield* Effect.sleep(Duration.millis(window.startMs - nowMs));
+        if (!compactNow && recordsMode !== "beforeCacheExpires" && !requested) return;
+        if (!compactNow && nowMs < startMs) {
+          yield* Effect.sleep(Duration.millis(startMs - nowMs));
           continue;
         }
         // Dispatch treats the run as busy until its turn-end capture commits, and that commit
@@ -224,12 +245,52 @@ export const make = Effect.gen(function* () {
   const start = Effect.fn("IdleCompactionService.start")(function* () {
     // Keyed by thread: a newer completed run replaces the waiting timer.
     const timers = yield* FiberMap.make<ThreadId>();
+    // Personal build: a chat's compact limit changed mid-turn reaches its running process now.
+    const compactWindows = new Map<ThreadId, number | null>();
+    const applyCompactWindow = (threadId: ThreadId, window: number | null) => {
+      if (Option.isNone(turnControl)) return Effect.void;
+      const known = compactWindows.get(threadId);
+      compactWindows.set(threadId, window);
+      if (known === window) return Effect.void;
+      return turnControl.value.applyAutoCompactWindow({ threadId, autoCompactWindow: window }).pipe(
+        Effect.catchCause((cause) =>
+          Effect.logWarning("compact limit could not reach the running process", {
+            threadId,
+            cause,
+          }),
+        ),
+      );
+    };
     yield* forkParked(
       Stream.runForEach(orchestrator.streamReactorEvents("lifecycle"), (event) =>
         event.type === "run.updated" && event.payload.status === "completed"
           ? FiberMap.run(timers, event.threadId, compactWhenDue(event.threadId, event.payload))
-          : Effect.void,
+          : event.type === "thread.metadata-updated"
+            ? applyCompactWindow(event.threadId, event.payload.autoCompactWindow ?? null)
+            : Effect.void,
       ),
+    );
+    // Personal build: timers live in memory, so re-arm threads whose cache may still be warm.
+    const since = DateTime.subtract(yield* DateTime.now, { milliseconds: MAX_PROMPT_CACHE_MS });
+    const recent = yield* projections
+      .getRecentlyCompletedRuns(since)
+      .pipe(
+        Effect.catch((cause) =>
+          Effect.logWarning("idle compaction restart scan failed", { cause }).pipe(
+            Effect.as([] as const),
+          ),
+        ),
+      );
+    yield* Effect.forEach(
+      recent,
+      ({ threadId, runId }) =>
+        FiberMap.run(
+          timers,
+          threadId,
+          compactWhenDue(threadId, { id: runId, userMessageId: null }),
+          { onlyIfMissing: true },
+        ),
+      { discard: true },
     );
   });
   return { start };

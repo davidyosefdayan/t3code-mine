@@ -11,6 +11,7 @@ import {
 } from "@t3tools/contracts/baseSchemas";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import { withMessageSenderNote } from "@t3tools/contracts/orchestrationV2";
+import { withWaitingOnYouNotice } from "@t3tools/contracts/threadWaitingOnYou";
 import type * as DateTime from "effect/DateTime";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -83,6 +84,16 @@ export interface ProviderTurnControlServiceV2Shape {
   readonly applyThreadTitle: (input: {
     readonly threadId: ThreadId;
     readonly title: string;
+  }) => Effect.Effect<
+    void,
+    | ProjectionStore.ProjectionStoreV2Error
+    | ProviderSessionManager.ProviderSessionManagerV2Error
+    | ProviderAdapter.ProviderAdapterError
+  >;
+  /** Personal build: hands a chat's changed compact limit to its running provider process. */
+  readonly applyAutoCompactWindow: (input: {
+    readonly threadId: ThreadId;
+    readonly autoCompactWindow: number | null;
   }) => Effect.Effect<
     void,
     | ProjectionStore.ProjectionStoreV2Error
@@ -272,6 +283,23 @@ export const layer: Layer.Layer<
         if (Option.isNone(session) || session.value.applyThreadTitle === undefined) return;
         yield* session.value.applyThreadTitle({ providerThread, title: input.title });
       }),
+      applyAutoCompactWindow: Effect.fn("ProviderTurnControlService.applyAutoCompactWindow")(
+        function* (input) {
+          const { thread, providerThreads } = yield* projections.getThreadRecords(input.threadId, [
+            "providerThreads",
+          ]);
+          const providerThread = providerThreads.find(
+            (candidate) => candidate.id === thread.activeProviderThreadId,
+          );
+          if (!providerThread?.providerSessionId) return;
+          const session = yield* sessions.get(providerThread.providerSessionId);
+          if (Option.isNone(session) || session.value.applyAutoCompactWindow === undefined) return;
+          yield* session.value.applyAutoCompactWindow({
+            providerThread,
+            autoCompactWindow: input.autoCompactWindow,
+          });
+        },
+      ),
       interrupt: Effect.fn("ProviderTurnControlService.interrupt")(
         function* (input) {
           const loaded = yield* load({ ...input, operation: "interrupt" });
@@ -436,6 +464,7 @@ export const layer: Layer.Layer<
             mcpAppModelContext,
             input.threadId,
           );
+          const notice = (yield* projections.getThread(input.threadId)).waitingOnYouNotice;
           yield* loaded.session.value
             .steerTurn({
               threadId: input.threadId,
@@ -449,12 +478,16 @@ export const layer: Layer.Layer<
               ...(isLaunchCompletion(storedMessage) ? { requeuedIfUnread: true } : {}),
               message: {
                 messageId: message.id,
-                text: withMessageSenderNote(
-                  message,
-                  projectComposerContextForProvider({
-                    text: message.text,
-                    records: message.context?.records ?? [],
-                  }),
+                text: withWaitingOnYouNotice(
+                  withMessageSenderNote(
+                    message,
+                    projectComposerContextForProvider({
+                      text: message.text,
+                      records: message.context?.records ?? [],
+                    }),
+                  ),
+                  message.id,
+                  notice,
                 ),
                 attachments: message.attachments,
                 createdBy: message.createdBy,

@@ -21,6 +21,7 @@ import { ThreadAutomationsPanel } from "./ThreadAutomationsPanel";
 import { ThreadRelationshipsPanel } from "./ThreadRelationshipsControl";
 import { ThreadRepositorySections } from "./ThreadRepositorySections";
 import { ThreadServersPanel } from "./ThreadServersPanel";
+import { type ThreadDetailsAutoCompact, ThreadDetailsCompaction } from "./ThreadDetailsCompaction";
 import {
   ThreadDetailsContext,
   ThreadDetailsUsage,
@@ -100,6 +101,10 @@ interface ThreadDetailsPanelProps extends Pick<
   onDeleteProjectScript: (scriptId: string) => Promise<ProjectScriptActionResult>;
   usage: ThreadDetailsUsageInput;
   taskList: TaskListPlan | null;
+  /** Personal build: Compact now under the card's context bar. */
+  onCompactContext?: (() => void) | undefined;
+  /** Personal build: what idle compaction will do with this chat. */
+  autoCompact?: ThreadDetailsAutoCompact | undefined;
 }
 
 const scratchWorkspaceRootAtomFamily = Atom.family((environmentId: EnvironmentId) =>
@@ -352,7 +357,16 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
           ) : null,
           context:
             visible.context && props.usage.contextWindow ? (
-              <ThreadDetailsContext usage={props.usage.contextWindow} />
+              <>
+                <ThreadDetailsContext usage={props.usage.contextWindow} />
+                {props.autoCompact ? (
+                  <ThreadDetailsCompaction
+                    autoCompact={props.autoCompact}
+                    maxTokens={props.usage.contextWindow.maxTokens ?? null}
+                    onCompact={props.onCompactContext}
+                  />
+                ) : null}
+              </>
             ) : null,
           machineLoad: visible.machineLoad ? (
             <ThreadDetailsMachineLoad environmentId={props.environmentId} />
