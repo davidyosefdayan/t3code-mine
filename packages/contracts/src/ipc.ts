@@ -29,6 +29,7 @@ export interface ContextMenuItem<T extends string = string> {
   destructive?: boolean;
   disabled?: boolean;
   header?: boolean;
+  /** Icon keyword resolved by the web fallback. Personal build: macOS native menus show a matching SF Symbol (apps/desktop/src/electron/menuSymbols.ts). */
   icon?: string;
   /** PNG data URL; takes precedence over `icon`. */
   iconImage?: string;
@@ -1166,6 +1167,8 @@ export interface DesktopBridge {
   getClientPlatform: () => string;
   restartAudioService?: () => Promise<boolean>;
   setNotificationBadge: (badge: { count: number; image: string | null }) => Promise<void>;
+  /** Personal build: switch the app icon (Dock, or window icons off macOS) to the theme's icon. */
+  setDockPaletteIcon?: (palette: string) => Promise<void>;
   onNotificationBadgeClear: (listener: () => void) => () => void;
   onSystemResume: (listener: () => void) => () => void;
   onTrackpadScrollBegin: (listener: () => void) => () => void;
@@ -1293,6 +1296,8 @@ export interface DesktopBridge {
     threadPopoutName?: string,
   ) => () => void;
   getWindowZoomFactor: () => number;
+  /** Personal build: Cmd +/- zoom, driven by the zoom indicator. */
+  zoomWindow?: (direction: "in" | "out" | "reset") => Promise<void>;
   /** Whether the main window is minimized or hidden, which its page cannot see while a pop-out is open. */
   onWindowHiddenStateChange: (listener: (hidden: boolean) => void) => () => void;
   getUpdateState: () => Promise<DesktopUpdateState>;

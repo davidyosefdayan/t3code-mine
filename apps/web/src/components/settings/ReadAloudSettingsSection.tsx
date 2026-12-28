@@ -179,7 +179,8 @@ function LocalSpeechModel({
             ) : languages[0] ? (
               <span>{speechLanguageLabel(languages[0], locale)}</span>
             ) : null}
-            <span>{formatSize(install.size)}</span>
+            {/* Personal build: Siri comes with the Mac, so it has no size and nothing to remove. */}
+            {install.size > 0 && <span>{formatSize(install.size)}</span>}
           </div>
           {install.linkedFrom && (
             <p className="mt-0.5 break-all text-2xs text-muted-foreground">
@@ -253,7 +254,7 @@ function LocalSpeechModel({
               </Button>
             </SettingsInertControl>
           )}
-          {install.state === "installed" && (
+          {install.state === "installed" && install.size > 0 && (
             <SharedTooltipTrigger
               render={
                 <Button
