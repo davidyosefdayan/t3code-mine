@@ -103,6 +103,7 @@ export function useThreadActionMenu(input: {
     archiveThread,
     deleteThread,
     markThreadUnread,
+    clearThreadWaitingOnYou,
     turnThreadIntoProject,
   } = useThreadActions();
   const setThreadGroups = useSetThreadGroups();
@@ -167,6 +168,7 @@ export function useThreadActionMenu(input: {
         isRegeneratingTitle,
         isRunning: !threadRuntimeCanArchive(thread.runtime),
         hasCompletedRun: canMarkLatestRunUnread(thread.latestRun, thread.source),
+        isWaitingOnYou: thread.waitingOnYou != null,
         supports,
         snoozePresets,
         canShareWithGuest,
@@ -337,6 +339,8 @@ export function useThreadActionMenu(input: {
           return;
         case "continue-elsewhere":
           openThreadHandoffDialog(threadRef);
+        case "clear-waiting-on-you":
+          await clearThreadWaitingOnYou(threadRef);
           return;
         case "share-guest":
           openGuestShareDialog(threadRef);

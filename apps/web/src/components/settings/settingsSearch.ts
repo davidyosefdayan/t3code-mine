@@ -29,6 +29,7 @@ export type SettingsPath =
   | "/settings/diffs"
   | "/settings/keybindings"
   | "/settings/snap-shot"
+  | "/settings/screen-time"
   | "/settings/providers"
   | "/settings/tools"
   | "/settings/threads"
@@ -112,6 +113,7 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string | Msg
   "/settings/diffs": msg("Diffs & pull requests"),
   "/settings/keybindings": msg("Keybindings"),
   "/settings/snap-shot": msg("SnapShots"),
+  "/settings/screen-time": msg("Screen time"),
   "/settings/providers": msg("Providers"),
   "/settings/threads": msg("Threads"),
   "/settings/browser": msg("Browser"),
@@ -158,6 +160,7 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
       "/settings/keybindings",
       "/settings/voice",
       "/settings/snap-shot",
+      "/settings/screen-time",
     ],
   },
   {
@@ -385,11 +388,25 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("colors borders interface")],
   },
   {
-    // Prefixed because the slider control already owns the `glass-opacity` id.
-    id: "setting-glass-opacity",
-    title: msg("Glass opacity"),
+    // Personal build.
+    id: "setting-panel-opacity",
+    title: msg("Panel opacity"),
     to: "/settings/appearance",
-    searchTerms: [msg("transparent transparency solid menus dialogs composer")],
+    searchTerms: ["transparency transparent see-through photo background thread list chat"],
+  },
+  {
+    // Personal build.
+    id: "setting-panel-blur",
+    title: msg("Panel blur"),
+    to: "/settings/appearance",
+    searchTerms: ["blur frosted photo background thread list chat"],
+  },
+  {
+    // Personal build.
+    id: "setting-frame-tint",
+    title: msg("Photo tint"),
+    to: "/settings/appearance",
+    searchTerms: ["rail top bar tint color readability photo background"],
   },
   {
     id: "diff-color-scheme",
@@ -551,18 +568,6 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("usage quota rate limit reset recover continue")],
   },
   {
-    id: "working-shelf",
-    title: msg("Working section"),
-    to: "/settings/general",
-    searchTerms: [msg("hide fold running monitoring threads inbox sidebar shelf")],
-  },
-  {
-    id: "boring-sidebar",
-    title: msg("Boring sidebar (group by project)"),
-    to: "/settings/labs",
-    searchTerms: [msg("beta folders project tree classic sidebar")],
-  },
-  {
     id: "thread-groups",
     title: msg("Thread groups"),
     to: "/settings/labs",
@@ -578,14 +583,6 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Group color background"),
     to: "/settings/labs",
     searchTerms: [msg("beta thread group tint colour background highlight sidebar")],
-  },
-  {
-    id: "boring-sidebar-multiline",
-    title: msg("Two-line folder rows"),
-    to: "/settings/labs",
-    // Shown inside the boring sidebar row only while it is on, so search lands on the parent.
-    targetId: "boring-sidebar",
-    searchTerms: [msg("beta boring sidebar folder rows multiline branch pull request details")],
   },
   {
     id: "broadcast-mode",
@@ -1276,6 +1273,13 @@ const SETTINGS_SEARCH_ITEMS = [
   },
   ...KEYBINDING_SEARCH_ITEMS,
   {
+    // Personal build.
+    id: "screen-time",
+    title: msg("Screen time"),
+    to: "/settings/screen-time",
+    searchTerms: [msg("limit bedtime focus distraction wait lock block time limit projects")],
+  },
+  {
     id: "snap-shot-enabled",
     title: msg("SnapShots"),
     searchTerms: [msg("window capture screenshot")],
@@ -1833,6 +1837,7 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/chat": null,
   "/settings/diffs": null,
   "/settings/snap-shot": null,
+  "/settings/screen-time": null,
   "/settings/keybindings": null,
   "/settings/providers": null,
   "/settings/threads": null,

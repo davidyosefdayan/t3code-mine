@@ -529,7 +529,7 @@ export function SidebarThreadGroup(props: {
             </MenuItem>
           )}
           <MenuSeparator />
-          {threadGroupPinnable(section) ? (
+          {section !== "waiting-on-you" && threadGroupPinnable(section) ? (
             <MenuItem disabled={!props.canPin} onClick={() => props.onPin(id)}>
               {section === "pinned" ? <PinOffIcon /> : <PinIcon />}
               {section === "pinned" ? <T>Unpin group</T> : <T>Pin group</T>}

@@ -1827,6 +1827,32 @@ export function summarizeT3ToolCalls(
           );
       break;
     }
+    case "stay-quiet":
+      label = done ? resolve(msg("Stayed quiet")) : resolve(msg("Tried to stay quiet"));
+      break;
+    case "needs-you": {
+      const count = selected.length;
+      label = done
+        ? resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Updated Needs you ${{ count }} time`,
+                other: part`Updated Needs you ${{ count }} times`,
+              },
+            )}`,
+          )
+        : resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Tried to update Needs you ${{ count }} time`,
+                other: part`Tried to update Needs you ${{ count }} times`,
+              },
+            )}`,
+          );
+      break;
+    }
     case "capabilities": {
       const count = selected.length;
       label = done

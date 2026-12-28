@@ -29,11 +29,11 @@ import { selectActiveRightPanelSurface, useRightPanelStore } from "../rightPanel
 import { environmentSummaries } from "../state/presentation";
 import { environmentShell } from "../state/shell";
 import { environmentThreadShells } from "../state/threads";
+import { threadWorking } from "../state/threadWorking";
 import {
   hasDesktopNotifications,
   hasNotificationSound,
   playNotificationSound,
-  setNotificationBadge,
   threadNotificationTag,
   unlockNotificationAudio,
 } from "../threadNotifications";
@@ -58,6 +58,7 @@ import {
 import { useUiStateStore } from "../uiStateStore";
 import { environmentProjects } from "../state/projects";
 import { primaryEnvironmentIdAtom } from "../state/primaryEnvironment";
+import { sidebarMessagePreview } from "./messagePreview";
 
 interface NotificationState extends ThreadNotificationObservation {
   readonly raw: OrchestrationV2ThreadShell;
@@ -88,9 +89,25 @@ interface WatchedEnvironment {
   readonly gate: ReturnType<typeof createThreadNotificationGate<ThreadId>>;
 }
 
+// Personal build: settling a chat that just finished takes it out of Working, which would
+// otherwise read as the finish itself; you settled it, so you already know.
+function settledWhileHeld(prior: NotificationState | undefined, next: NotificationState): boolean {
+  return (
+    prior !== undefined &&
+    !prior.settled &&
+    next.settled &&
+    !isSettled(prior.thread) &&
+    isSettled(next.thread)
+  );
+}
+
+function isSettled(thread: EnvironmentThreadShell): boolean {
+  return thread.settledOverride === "settled" || thread.settledAt !== null;
+}
+
 /**
  * Turns thread status transitions in every connected environment into sounds, in-app toasts,
- * and desktop notifications, and keeps the dock badge in step with the unread ones.
+ * and desktop notifications.
  */
 export function startThreadNotifications(
   registry: AtomRegistry.AtomRegistry,
@@ -105,7 +122,8 @@ export function startThreadNotifications(
       visitedAtMs: number;
     }
   >();
-  const badged = new Set<string>();
+  /** Threads whose banner arrived since the window was last focused. */
+  const unseen = new Set<string>();
   const macDesktop = window.desktopBridge?.getClientPlatform() === "darwin";
   const watched = new Map<EnvironmentId, WatchedEnvironment>();
   let notificationSequence = 0;
@@ -139,7 +157,7 @@ export function startThreadNotifications(
   const forgetNotification = (tag: string, notification: Notification) => {
     if (pending.get(tag)?.notification !== notification) return;
     pending.delete(tag);
-    if (badged.delete(tag)) setNotificationBadge(badged.size);
+    unseen.delete(tag);
   };
   const trackNotification = (
     environmentId: EnvironmentId,
@@ -154,8 +172,7 @@ export function startThreadNotifications(
       notification,
       visitedAtMs: visitedAtMs(thread),
     });
-    badged.add(tag);
-    setNotificationBadge(badged.size);
+    unseen.add(tag);
     if (macDesktop) {
       notification.addEventListener("close", () => forgetNotification(tag, notification));
     }
@@ -191,14 +208,12 @@ export function startThreadNotifications(
   };
   const closeMatchingNotifications = (shouldClose: (key: string) => boolean) => {
     closeToasts(shouldClose);
-    const count = badged.size;
     for (const [tag, entry] of pending) {
       if (!shouldClose(threadKey(entry))) continue;
       entry.notification.close();
       pending.delete(tag);
-      badged.delete(tag);
+      unseen.delete(tag);
     }
-    if (count !== badged.size) setNotificationBadge(badged.size);
   };
   const closeThreadNotifications = (environmentId: EnvironmentId, threadId: ThreadId) => {
     const opened = threadKey({ environmentId, threadId });
@@ -206,7 +221,7 @@ export function startThreadNotifications(
     if (macDesktop) {
       const tag = threadNotificationTag(environmentId, threadId);
       const entry = pending.get(tag);
-      if (entry && !badged.has(tag)) {
+      if (entry && !unseen.has(tag)) {
         entry.notification.close();
         forgetNotification(tag, entry.notification);
       }
@@ -242,18 +257,18 @@ export function startThreadNotifications(
     };
     closeMatchingNotifications(shouldClose);
   };
-  const clearBadge = () => {
-    badged.clear();
-    setNotificationBadge(0);
+  // Personal build: the Dock badge counts Needs you (needsYouCount.ts), so a focused window only
+  // marks its banners as seen.
+  const markSeen = () => {
+    unseen.clear();
   };
   const clearPending = () => {
     for (const { notification } of pending.values()) notification.close();
     pending.clear();
-    clearBadge();
   };
   // macOS can focus T3 before Notification Center finishes delivery. Withdrawing then
   // leaves an empty banner with no click target. Let the user open or dismiss it.
-  const clearOnFocus = macDesktop ? clearBadge : clearPending;
+  const clearOnFocus = macDesktop ? markSeen : clearPending;
 
   const present = (
     environmentId: EnvironmentId,
@@ -352,8 +367,14 @@ export function startThreadNotifications(
     const windows = isWindowsPlatform(navigator.platform);
     const tag = threadNotificationTag(environmentId, thread.id);
     try {
-      const notification = new Notification(title, {
-        body: thread.title,
+      // Personal build: lead with the chat, like the sidebar card: its title,
+      // then what the agent said. Attention states keep their label as the
+      // body, since the latest finished reply predates the question or failure.
+      const notification = new Notification(thread.title, {
+        body:
+          (kind === "completion"
+            ? sidebarMessagePreview(thread.latestVisibleMessage?.text)
+            : null) ?? title,
         // Closing the previous banner must not withdraw its replacement with the same native ID.
         tag: windows || macDesktop ? `${tag}-${(notificationSequence += 1)}` : tag,
         silent: true,
@@ -378,8 +399,10 @@ export function startThreadNotifications(
     environmentId: EnvironmentId,
     entry: WatchedEnvironment,
     threads: ReadonlyArray<OrchestrationV2ThreadShell>,
+    workingMoved = false,
   ) => {
     const previous = entry.previous;
+    const isWorking = threadWorking.isWorking();
     const next = new Map<ThreadId, NotificationState>();
     // A parent here also hears of what its tasks on linked environments ask.
     const subagentRequests = registry.get(
@@ -405,6 +428,7 @@ export function startThreadNotifications(
       const subagentRequest = subagentRequests.get(rawThread.id) ?? null;
       if (
         !entry.reconnecting &&
+        !workingMoved &&
         prior?.raw === rawThread &&
         prior.subagentRequest === subagentRequest
       ) {
@@ -432,7 +456,9 @@ export function startThreadNotifications(
           ? `${status}:${requestId}`
           : `${thread.latestRun?.runId ?? ""}:${status}`;
       const completed = status === "ready" && thread.latestRun?.status === "completed";
-      const settled = completed && !monitorHoldsWakeCompletion(rawThread);
+      // Personal build: done only once the chat leaves Working, the same moment it turns
+      // unread there, so the beep, the dot, and the move happen together.
+      const settled = completed && !monitorHoldsWakeCompletion(rawThread) && !isWorking(thread);
       const parsedCompletedAt = Date.parse(thread.latestRun?.completedAt ?? "");
       const completedAt = Number.isFinite(parsedCompletedAt) ? parsedCompletedAt : null;
       const state = {
@@ -460,7 +486,10 @@ export function startThreadNotifications(
         quiet:
           state.raw.latestRunStopRequested === true ||
           state.raw.latestRunQuiet === true ||
-          !inProjectScope(environmentId, state.thread),
+          // Personal build: a job the agent kept quiet about can finish a turn you already read.
+          (state.completedAt !== null && visitedAtMs(state.thread) >= state.completedAt) ||
+          !inProjectScope(environmentId, state.thread) ||
+          settledWhileHeld(prior, state),
         snoozed: isSnoozedForNotification(state.thread, state.completedAt, now),
       });
     }
@@ -509,6 +538,9 @@ export function startThreadNotifications(
     const reobserve = () => {
       if (threads !== null) observeThreads(environmentId, entry, threads);
     };
+    const unsubscribeWorking = threadWorking.subscribe(() => {
+      if (threads !== null) observeThreads(environmentId, entry, threads, true);
+    });
     const unsubscribeRequests = registry.subscribe(
       environmentThreadShells.pendingSubagentRequestsAtom(environmentId),
       reobserve,
@@ -519,6 +551,7 @@ export function startThreadNotifications(
     );
     entry.unsubscribe = () => {
       unsubscribeShell();
+      unsubscribeWorking();
       unsubscribeRequests();
       unsubscribeDelegated();
       entry.gate.clear();

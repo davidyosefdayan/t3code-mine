@@ -1,5 +1,6 @@
 import { CommandId, MessageId } from "@t3tools/contracts/baseSchemas";
 import type { OrchestrationV2Command } from "@t3tools/contracts/orchestrationV2";
+import { isWaitingOnYouRequest } from "@t3tools/contracts/threadWaitingOnYou";
 import * as DateTime from "effect/DateTime";
 import type * as ProjectionStore from "./ProjectionStore.ts";
 
@@ -18,7 +19,8 @@ export function limitRecoveryCommand(
     !thread.usageLimitResetAt ||
     thread.archivedAt !== null ||
     thread.settledOverride === "settled" ||
-    thread.pendingRuntimeRequest !== null
+    // Personal build: the Needs you stand-in isn't a real request.
+    (thread.pendingRuntimeRequest !== null && !isWaitingOnYouRequest(thread.pendingRuntimeRequest))
   )
     return null;
   const resetMs = Date.parse(thread.usageLimitResetAt);

@@ -2035,6 +2035,11 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
         tool_timeout_sec: 3_900,
         http_headers: { Authorization: "Bearer secret-codex-token" },
         disabled_tools: ["t3_thread_wait", "delegate_task"],
+        tools: {
+          send_to_user: { approval_mode: "approve" },
+          t3_needs_you: { approval_mode: "approve" },
+          t3_stay_quiet: { approval_mode: "approve" },
+        },
       });
       assert.deepEqual(config["mcp_servers.t3-code-direct"], {
         url: "http://127.0.0.1:43123/mcp",
