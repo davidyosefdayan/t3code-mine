@@ -100,7 +100,13 @@ import {
   RelayClientInstallFailedError,
   type RelayClientInstallProgressEvent,
 } from "@t3tools/contracts/relayClient";
-import { type RpcScopeAuthorization, WS_METHODS, WsRpcGroup } from "@t3tools/contracts/rpc";
+import {
+  ForkWsRpcGroup,
+  type RpcScopeAuthorization,
+  UpstreamWsRpcGroup,
+  WS_METHODS,
+  WsRpcGroup,
+} from "@t3tools/contracts/rpc";
 import type { ScheduledTaskListResult } from "@t3tools/contracts/scheduledTask";
 import {
   type CompactServerConfig,
@@ -338,6 +344,9 @@ import * as AnalyticsService from "./telemetry/AnalyticsService.ts";
 import { commandFeatureUsage, featureUsage } from "./telemetry/FeatureUsage.ts";
 import type { TelemetryOwner } from "./telemetry/Identify.ts";
 import * as UsageService from "./usage/UsageService.ts";
+// Personal build: Usage → Limits and the Skills page.
+import { readUsageBreakdown } from "./usage/usageBreakdown.ts";
+import * as SkillLibrary from "./skills/SkillLibrary.ts";
 import * as WrappedService from "./wrapped/WrappedService.ts";
 import * as TraceDiagnostics from "./diagnostics/TraceDiagnostics.ts";
 import * as TriageService from "./triage/TriageService.ts";
@@ -1250,9 +1259,14 @@ const PROVIDER_STATUS_DEBOUNCE_MS = 200;
 
 // Middleware added later wraps middleware added earlier, so instrumentation wraps authorization.
 const ServerWsRpcGroup = WsRpcGroup.middleware(RpcInstrumentation.RpcInstrumentation);
+// Personal build: the fork's methods get their own handler layer (see ForkWsRpcGroup).
+const UpstreamServerWsRpcGroup = UpstreamWsRpcGroup.middleware(
+  RpcInstrumentation.RpcInstrumentation,
+);
+const ForkServerWsRpcGroup = ForkWsRpcGroup.middleware(RpcInstrumentation.RpcInstrumentation);
 
-type ServerWsRpc = RpcGroup.Rpcs<typeof ServerWsRpcGroup>;
-const serverWsRpcs = Array.from(ServerWsRpcGroup.requests.values());
+type ServerWsRpc = RpcGroup.Rpcs<typeof UpstreamServerWsRpcGroup>;
+const serverWsRpcs = Array.from(UpstreamServerWsRpcGroup.requests.values());
 
 const pickServerWsRpcGroup = <const Tags extends ReadonlyArray<ServerWsRpc["_tag"]>>(
   tags: Tags,
@@ -1372,6 +1386,26 @@ const remainingWsRpcs = serverWsRpcs.filter(isRemainingWsRpc);
 const SplitWsRpcGroup = RpcGroup.make(...remainingWsRpcs.filter(isSplitWsRpc));
 const OtherWsRpcGroup = RpcGroup.make(...remainingWsRpcs.filter(isOtherWsRpc));
 const RemainingWsRpcGroup = RpcGroup.make(...remainingWsRpcs);
+
+const layerForkWsRpc = ForkServerWsRpcGroup.toLayer(
+  Effect.gen(function* () {
+    const usage = yield* UsageService.UsageService;
+    const sql = yield* SqlClient.SqlClient;
+    const skillLibrary = yield* SkillLibrary.SkillLibrary;
+    return ForkServerWsRpcGroup.of({
+      [WS_METHODS.serverGetUsageBreakdown]: (input) =>
+        readUsageBreakdown(input).pipe(
+          Effect.provideService(UsageService.UsageService, usage),
+          Effect.provideService(SqlClient.SqlClient, sql),
+        ),
+      [WS_METHODS.skillsCreate]: (input) => skillLibrary.create(input),
+      [WS_METHODS.skillsSave]: (input) => skillLibrary.save(input),
+      [WS_METHODS.skillsSetEnabled]: (input) => skillLibrary.setEnabled(input),
+      [WS_METHODS.skillsShare]: (input) => skillLibrary.share(input),
+      [WS_METHODS.skillsDelete]: (input) => skillLibrary.delete(input),
+    });
+  }),
+);
 function toAuthAccessStreamEvent(
   change: Exclude<
     PairingGrantStore.BootstrapCredentialChange | SessionStore.SessionCredentialChange,
@@ -5304,6 +5338,7 @@ export const layer = Layer.unwrap(
                 ),
               ),
             ).pipe(
+              Layer.merge(layerForkWsRpc),
               // Handler-context reporters see only request defects, not server-wide defects.
               Layer.provide(DefectReporter.layer),
               Layer.provide(AcpRegistrySessions.layer),
