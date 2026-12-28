@@ -9,6 +9,7 @@ import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/provi
 import { SecretProviderId } from "@t3tools/contracts/secretReference";
 import {
   DEFAULT_SERVER_SETTINGS,
+  DEFAULT_TELEMETRY_TIER,
   ServerSettings,
   ServerSettingsPatch,
   UsageLimitSourceConfig,
@@ -243,7 +244,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
         (settings) => settings.telemetryTier,
       );
       // No file is a first run.
-      assert.equal(yield* savedTier, "minimal");
+      assert.equal(yield* savedTier, DEFAULT_TELEMETRY_TIER);
       yield* fs.writeFileString(settingsPath, `{ "telemetryTier": "full" }`);
       assert.equal(yield* savedTier, "full");
       yield* fs.writeFileString(settingsPath, `{ "telemetryTier": "off"`);
