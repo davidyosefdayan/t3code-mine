@@ -16,7 +16,9 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
+import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
+import { forkBuildOf } from "@t3tools/shared/cliRelease";
 
 import packageJson from "../../package.json" with { type: "json" };
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
@@ -26,6 +28,7 @@ import { readAgentActivityPublishingActive } from "../cloud/config.ts";
 import { resolveServerSelfUpdateCapability } from "../cloud/selfUpdate.ts";
 import { resolveServiceLauncherMode } from "../cloud/serviceLauncherClient.ts";
 import * as ServerConfig from "../config.ts";
+import { forkBuildUpdate, RUNTIME_VERSION } from "../forkBuild.ts";
 import { databaseMigrationHead } from "../persistence/databaseMigrationHead.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -396,10 +399,15 @@ export const make = Effect.gen(function* () {
   return ServerEnvironment.of({
     getEnvironmentId: Effect.succeed(environmentId),
     getDescriptor: Effect.gen(function* () {
-      const [{ label: machineLabel, machine }, { agentActivityPublishing, alwaysOn }, name] =
-        yield* Effect.all([Fiber.join(hostMetadataFiber), runtimeFields, environmentName], {
-          concurrency: "unbounded",
-        });
+      const [
+        { label: machineLabel, machine },
+        { agentActivityPublishing, alwaysOn },
+        name,
+        update,
+      ] = yield* Effect.all(
+        [Fiber.join(hostMetadataFiber), runtimeFields, environmentName, Ref.get(forkBuildUpdate)],
+        { concurrency: "unbounded" },
+      );
       return {
         ...baseDescriptor,
         label: name || machineLabel,
@@ -410,6 +418,12 @@ export const make = Effect.gen(function* () {
         },
         ...(alwaysOn === undefined ? {} : { alwaysOn }),
         capabilities: { ...baseDescriptor.capabilities, agentActivityPublishing },
+        // Personal build: the fork build this server runs and a newer one it found.
+        ...(forkBuildOf(RUNTIME_VERSION) === undefined
+          ? {}
+          : {
+              forkBuild: { version: RUNTIME_VERSION, ...(update === undefined ? {} : { update }) },
+            }),
       };
     }),
   });
