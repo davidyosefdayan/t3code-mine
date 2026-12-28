@@ -23,6 +23,7 @@ import { useComposerDraftStore } from "../composerDraftStore";
 import { isElectron } from "../env";
 import { useSidebarPendingFileDropStore } from "../sidebarPendingFileDropStore";
 import { useThreadPopout } from "../threadPopoutStore";
+import { ScreenTimeGate } from "../screenTime/ScreenTimeGate";
 import { useAnyEnvironmentHiding, useQuietThreadShell } from "../state/entities";
 import { environmentUnreachableAtom } from "../state/presentation";
 import { appAtomRegistry } from "../rpc/atomRegistry";
@@ -276,13 +277,26 @@ export function ThreadRouteView({
     );
   }
 
+  const screenTimeProjectRef =
+    target.kind === "draft"
+      ? draftSession && {
+          environmentId: draftSession.environmentId,
+          projectId: draftSession.projectId,
+        }
+      : serverThreadShell && {
+          environmentId: serverThreadShell.environmentId,
+          projectId: serverThreadShell.projectId,
+        };
   return (
     <SidebarInset
       className="h-svh min-h-0 overflow-hidden overscroll-y-none md:h-dvh"
       inert={background}
     >
       <BackgroundThreadContext value={background}>
-        <HiddenThreadContext value={background}>{view}</HiddenThreadContext>
+        <HiddenThreadContext value={background}>
+          {/* Personal build: screen time limits lock a project's chats. */}
+          <ScreenTimeGate projectRef={screenTimeProjectRef}>{view}</ScreenTimeGate>
+        </HiddenThreadContext>
       </BackgroundThreadContext>
       {background ? null : redirect}
     </SidebarInset>

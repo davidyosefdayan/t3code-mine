@@ -38,6 +38,7 @@ import type { ChatComposerHandle } from "./chat/ChatComposer";
 import { registerOpenFavoriteEditorCommand } from "./chat/OpenInPickerShortcut";
 import { ConfirmDialogHost } from "./ConfirmDialogHost";
 import { QuitHoldOverlay } from "./QuitHoldOverlay";
+import { ScreenTimeGate } from "../screenTime/ScreenTimeGate";
 import { Button } from "./ui/button";
 import { Empty, EmptyContent, EmptyHeader, EmptyTitle } from "./ui/empty";
 import { dispatchPreviewAction } from "./preview/previewActionBus";
@@ -166,11 +167,20 @@ function ThreadPopoutWindow({ popout }: { readonly popout: ThreadPopout }) {
             <ConfirmDialogHost />
             <SharedTooltipProvider>
               <ComposerHandleContext value={composerRef}>
-                <ChatView
-                  environmentId={threadRef.environmentId}
-                  threadId={threadRef.threadId}
-                  routeKind="server"
-                />
+                {/* Personal build: screen time limits lock a project's chats here too. */}
+                <ScreenTimeGate
+                  projectRef={
+                    shell
+                      ? { environmentId: shell.environmentId, projectId: shell.projectId }
+                      : null
+                  }
+                >
+                  <ChatView
+                    environmentId={threadRef.environmentId}
+                    threadId={threadRef.threadId}
+                    routeKind="server"
+                  />
+                </ScreenTimeGate>
               </ComposerHandleContext>
             </SharedTooltipProvider>
           </PortalContainerContext>
