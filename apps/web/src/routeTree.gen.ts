@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as WrappedRouteImport } from './routes/wrapped'
 import { Route as WelcomeRouteImport } from './routes/welcome'
+import { Route as SkillsRouteImport } from './routes/skills'
 import { Route as PairRouteImport } from './routes/pair'
 import { Route as GuestRouteImport } from './routes/guest'
 import { Route as ConnectAgentRouteImport } from './routes/connect-agent'
@@ -34,6 +35,7 @@ import { Route as ChatSettingsStorageRouteImport } from './routes/_chat.settings
 import { Route as ChatSettingsSourceControlRouteImport } from './routes/_chat.settings.source-control'
 import { Route as ChatSettingsSnapShotRouteImport } from './routes/_chat.settings.snap-shot'
 import { Route as ChatSettingsSecretsRouteImport } from './routes/_chat.settings.secrets'
+import { Route as ChatSettingsScreenTimeRouteImport } from './routes/_chat.settings.screen-time'
 import { Route as ChatSettingsScheduledTasksRouteImport } from './routes/_chat.settings.scheduled-tasks'
 import { Route as ChatSettingsProvidersRouteImport } from './routes/_chat.settings.providers'
 import { Route as ChatSettingsProjectsRouteImport } from './routes/_chat.settings.projects'
@@ -66,6 +68,11 @@ const WrappedRoute = WrappedRouteImport.update({
 const WelcomeRoute = WelcomeRouteImport.update({
   id: '/welcome',
   path: '/welcome',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SkillsRoute = SkillsRouteImport.update({
+  id: '/skills',
+  path: '/skills',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PairRoute = PairRouteImport.update({
@@ -182,6 +189,11 @@ const ChatSettingsSnapShotRoute = ChatSettingsSnapShotRouteImport.update({
 const ChatSettingsSecretsRoute = ChatSettingsSecretsRouteImport.update({
   id: '/secrets',
   path: '/secrets',
+  getParentRoute: () => ChatSettingsRoute,
+} as any)
+const ChatSettingsScreenTimeRoute = ChatSettingsScreenTimeRouteImport.update({
+  id: '/screen-time',
+  path: '/screen-time',
   getParentRoute: () => ChatSettingsRoute,
 } as any)
 const ChatSettingsScheduledTasksRoute =
@@ -314,6 +326,7 @@ export interface FileRoutesByFullPath {
   '/connect-agent': typeof ConnectAgentRoute
   '/guest': typeof GuestRoute
   '/pair': typeof PairRoute
+  '/skills': typeof SkillsRoute
   '/welcome': typeof WelcomeRoute
   '/wrapped': typeof WrappedRoute
   '/issues': typeof ChatIssuesRoute
@@ -345,6 +358,7 @@ export interface FileRoutesByFullPath {
   '/settings/projects': typeof ChatSettingsProjectsRoute
   '/settings/providers': typeof ChatSettingsProvidersRoute
   '/settings/scheduled-tasks': typeof ChatSettingsScheduledTasksRoute
+  '/settings/screen-time': typeof ChatSettingsScreenTimeRoute
   '/settings/secrets': typeof ChatSettingsSecretsRoute
   '/settings/snap-shot': typeof ChatSettingsSnapShotRoute
   '/settings/source-control': typeof ChatSettingsSourceControlRoute
@@ -362,6 +376,7 @@ export interface FileRoutesByTo {
   '/connect-agent': typeof ConnectAgentRoute
   '/guest': typeof GuestRoute
   '/pair': typeof PairRoute
+  '/skills': typeof SkillsRoute
   '/welcome': typeof WelcomeRoute
   '/wrapped': typeof WrappedRoute
   '/issues': typeof ChatIssuesRoute
@@ -394,6 +409,7 @@ export interface FileRoutesByTo {
   '/settings/projects': typeof ChatSettingsProjectsRoute
   '/settings/providers': typeof ChatSettingsProvidersRoute
   '/settings/scheduled-tasks': typeof ChatSettingsScheduledTasksRoute
+  '/settings/screen-time': typeof ChatSettingsScreenTimeRoute
   '/settings/secrets': typeof ChatSettingsSecretsRoute
   '/settings/snap-shot': typeof ChatSettingsSnapShotRoute
   '/settings/source-control': typeof ChatSettingsSourceControlRoute
@@ -413,6 +429,7 @@ export interface FileRoutesById {
   '/connect-agent': typeof ConnectAgentRoute
   '/guest': typeof GuestRoute
   '/pair': typeof PairRoute
+  '/skills': typeof SkillsRoute
   '/welcome': typeof WelcomeRoute
   '/wrapped': typeof WrappedRoute
   '/_chat/issues': typeof ChatIssuesRoute
@@ -445,6 +462,7 @@ export interface FileRoutesById {
   '/_chat/settings/projects': typeof ChatSettingsProjectsRoute
   '/_chat/settings/providers': typeof ChatSettingsProvidersRoute
   '/_chat/settings/scheduled-tasks': typeof ChatSettingsScheduledTasksRoute
+  '/_chat/settings/screen-time': typeof ChatSettingsScreenTimeRoute
   '/_chat/settings/secrets': typeof ChatSettingsSecretsRoute
   '/_chat/settings/snap-shot': typeof ChatSettingsSnapShotRoute
   '/_chat/settings/source-control': typeof ChatSettingsSourceControlRoute
@@ -465,6 +483,7 @@ export interface FileRouteTypes {
     | '/connect-agent'
     | '/guest'
     | '/pair'
+    | '/skills'
     | '/welcome'
     | '/wrapped'
     | '/issues'
@@ -496,6 +515,7 @@ export interface FileRouteTypes {
     | '/settings/projects'
     | '/settings/providers'
     | '/settings/scheduled-tasks'
+    | '/settings/screen-time'
     | '/settings/secrets'
     | '/settings/snap-shot'
     | '/settings/source-control'
@@ -513,6 +533,7 @@ export interface FileRouteTypes {
     | '/connect-agent'
     | '/guest'
     | '/pair'
+    | '/skills'
     | '/welcome'
     | '/wrapped'
     | '/issues'
@@ -545,6 +566,7 @@ export interface FileRouteTypes {
     | '/settings/projects'
     | '/settings/providers'
     | '/settings/scheduled-tasks'
+    | '/settings/screen-time'
     | '/settings/secrets'
     | '/settings/snap-shot'
     | '/settings/source-control'
@@ -563,6 +585,7 @@ export interface FileRouteTypes {
     | '/connect-agent'
     | '/guest'
     | '/pair'
+    | '/skills'
     | '/welcome'
     | '/wrapped'
     | '/_chat/issues'
@@ -595,6 +618,7 @@ export interface FileRouteTypes {
     | '/_chat/settings/projects'
     | '/_chat/settings/providers'
     | '/_chat/settings/scheduled-tasks'
+    | '/_chat/settings/screen-time'
     | '/_chat/settings/secrets'
     | '/_chat/settings/snap-shot'
     | '/_chat/settings/source-control'
@@ -614,6 +638,7 @@ export interface RootRouteChildren {
   ConnectAgentRoute: typeof ConnectAgentRoute
   GuestRoute: typeof GuestRoute
   PairRoute: typeof PairRoute
+  SkillsRoute: typeof SkillsRoute
   WelcomeRoute: typeof WelcomeRoute
   WrappedRoute: typeof WrappedRoute
   ProjectsProjectKeyRoute: typeof ProjectsProjectKeyRoute
@@ -634,6 +659,13 @@ declare module '@tanstack/react-router' {
       path: '/welcome'
       fullPath: '/welcome'
       preLoaderRoute: typeof WelcomeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/skills': {
+      id: '/skills'
+      path: '/skills'
+      fullPath: '/skills'
+      preLoaderRoute: typeof SkillsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/pair': {
@@ -795,6 +827,13 @@ declare module '@tanstack/react-router' {
       path: '/secrets'
       fullPath: '/settings/secrets'
       preLoaderRoute: typeof ChatSettingsSecretsRouteImport
+      parentRoute: typeof ChatSettingsRoute
+    }
+    '/_chat/settings/screen-time': {
+      id: '/_chat/settings/screen-time'
+      path: '/screen-time'
+      fullPath: '/settings/screen-time'
+      preLoaderRoute: typeof ChatSettingsScreenTimeRouteImport
       parentRoute: typeof ChatSettingsRoute
     }
     '/_chat/settings/scheduled-tasks': {
@@ -982,6 +1021,7 @@ interface ChatSettingsRouteChildren {
   ChatSettingsProjectsRoute: typeof ChatSettingsProjectsRoute
   ChatSettingsProvidersRoute: typeof ChatSettingsProvidersRoute
   ChatSettingsScheduledTasksRoute: typeof ChatSettingsScheduledTasksRoute
+  ChatSettingsScreenTimeRoute: typeof ChatSettingsScreenTimeRoute
   ChatSettingsSecretsRoute: typeof ChatSettingsSecretsRoute
   ChatSettingsSnapShotRoute: typeof ChatSettingsSnapShotRoute
   ChatSettingsSourceControlRoute: typeof ChatSettingsSourceControlRoute
@@ -1013,6 +1053,7 @@ const ChatSettingsRouteChildren: ChatSettingsRouteChildren = {
   ChatSettingsProjectsRoute: ChatSettingsProjectsRoute,
   ChatSettingsProvidersRoute: ChatSettingsProvidersRoute,
   ChatSettingsScheduledTasksRoute: ChatSettingsScheduledTasksRoute,
+  ChatSettingsScreenTimeRoute: ChatSettingsScreenTimeRoute,
   ChatSettingsSecretsRoute: ChatSettingsSecretsRoute,
   ChatSettingsSnapShotRoute: ChatSettingsSnapShotRoute,
   ChatSettingsSourceControlRoute: ChatSettingsSourceControlRoute,
@@ -1063,6 +1104,7 @@ const rootRouteChildren: RootRouteChildren = {
   ConnectAgentRoute: ConnectAgentRoute,
   GuestRoute: GuestRoute,
   PairRoute: PairRoute,
+  SkillsRoute: SkillsRoute,
   WelcomeRoute: WelcomeRoute,
   WrappedRoute: WrappedRoute,
   ProjectsProjectKeyRoute: ProjectsProjectKeyRoute,
