@@ -9,10 +9,12 @@ import {
   T3_CODE_DARK_THEME_COLORS,
   T3_CODE_LIGHT_THEME_COLORS,
   THEME_COLOR_ROLES,
+  THEME_RAIL_ROLES,
   type ThemeAppearance,
   type ThemeColorRole,
   type ThemeColors,
   type ThemeDefinition,
+  type ThemeRailRole,
   type ThemeVariants,
 } from "./themePalettes.ts";
 
@@ -128,7 +130,7 @@ export function localizedError(resolve: M, text: string | Msg, options?: ErrorOp
 }
 
 function decodeThemeColors(colors: ThemeColors, resolve: M = mSource): ThemeColors {
-  return Object.fromEntries(
+  const core = Object.fromEntries(
     THEME_COLOR_ROLES.map((role) => {
       const color = toCanonicalThemeColor(colors[role]);
       if (!color) {
@@ -140,6 +142,13 @@ function decodeThemeColors(colors: ThemeColors, resolve: M = mSource): ThemeColo
       return [role, color];
     }),
   ) as Record<ThemeColorRole, string>;
+  // Personal build: the optional rail roles are kept when present.
+  const extras: Partial<Record<ThemeRailRole, string>> = {};
+  for (const role of THEME_RAIL_ROLES) {
+    const color = colors[role] === undefined ? null : toCanonicalThemeColor(colors[role]);
+    if (color) extras[role] = color;
+  }
+  return { ...core, ...extras };
 }
 
 export function canonicalizeThemeDefinition(

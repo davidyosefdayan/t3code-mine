@@ -26,6 +26,7 @@ import { resolveWindowTitleThreadStatus } from "./components/Sidebar.logic";
 import { startSshPasswordPromptQueue } from "./components/desktop/SshPasswordPromptDialog";
 import { startKeybindingsUpdateToasts } from "./components/KeybindingsUpdateToast";
 import { startThreadNotifications } from "./components/ThreadNotificationCoordinator";
+import { startThreadWorkingTracker } from "./state/threadWorking";
 import { startGitHubStarPromptSync } from "./components/GitHubStarPrompt";
 import { startAgentOpenedPreviews } from "./components/preview/agentOpenedPreviews";
 import { startMainAppLocationTracking } from "./components/sidebar/mainAppLocation";
@@ -42,6 +43,8 @@ import { environmentCatalog } from "./connection/catalog";
 import { startDefaultThemeAdoption } from "./hooks/useDefaultTheme";
 import { startEnvironmentThemeRepaint } from "./hooks/useEnvironmentTheme";
 import { startThemeBackground } from "./themeBackground";
+import { startThemePanelPhoto } from "./themePanelPhoto";
+import { recolorPhotoThemesOnce } from "./themePhotoColors";
 import { readLocalStorageValue, subscribeLocalStorageKey } from "./hooks/useLocalStorage";
 import { startHostEnvironmentLookup } from "./state/primaryEnvironment";
 import {
@@ -52,7 +55,7 @@ import {
   startModelPreferencesMigration,
   subscribeClientSettings,
 } from "./hooks/useSettings";
-import { syncBrowserChromeTheme } from "./hooks/useTheme";
+import { refreshTheme, syncBrowserChromeTheme } from "./hooks/useTheme";
 import { startThreadVisitedMigration } from "./hooks/useThreadVisitedMigration";
 import { installDesktopPasteAsText } from "./lib/desktopPasteAsText";
 import { syncDocumentPinchZoomAttribute } from "./lib/pinchZoom";
@@ -107,15 +110,19 @@ function startClientAppearance(): void {
     if (previous?.appearanceContrast !== settings.appearanceContrast) {
       applyAppearanceContrast(root, settings.appearanceContrast);
     }
-    if (previous?.glassOpacity !== settings.glassOpacity) {
-      root.style.setProperty("--glass-opacity", `${settings.glassOpacity}%`);
-      if (settings.glassOpacity === 100) {
-        root.style.setProperty("--glass-blur", "0px");
-        root.style.setProperty("--glass-backdrop-filter", "none");
-      } else {
-        root.style.removeProperty("--glass-blur");
-        root.style.removeProperty("--glass-backdrop-filter");
-      }
+    // Personal build: no glass; surfaces stay fully solid, so the glass setting is not applied.
+    // Photo themes alone read the panel opacity (index.css).
+    if (previous?.panelOpacity !== settings.panelOpacity) {
+      root.style.setProperty("--panel-opacity", `${settings.panelOpacity}%`);
+      if (settings.panelOpacity < 100) root.dataset.panelSeeThrough = "";
+      else delete root.dataset.panelSeeThrough;
+    }
+    if (previous?.panelBlur !== settings.panelBlur) {
+      root.style.setProperty("--panel-blur", `${settings.panelBlur}px`);
+    }
+    if (previous?.frameTint !== settings.frameTint) {
+      if (settings.frameTint === null) root.style.removeProperty("--theme-backdrop-tint-mix");
+      else root.style.setProperty("--theme-backdrop-tint-mix", `${settings.frameTint}%`);
     }
     if (
       previous?.fontFamilySans !== settings.fontFamilySans ||
@@ -313,6 +320,7 @@ export function startAppServices(): AppRouter {
   }
   void whenLocaleReady().then(() => startDocumentTitle(router));
   startKeybindingsUpdateToasts();
+  startThreadWorkingTracker(appAtomRegistry);
   startThreadNotifications(appAtomRegistry, router);
   startHostEnvironmentLookup();
   appAtomRegistry.subscribe(primaryRelayTracingAllowedAtom, setServerRelayTelemetry, {
@@ -322,6 +330,8 @@ export function startAppServices(): AppRouter {
   startClientErrorReporting();
   startEnvironmentThemeRepaint();
   startThemeBackground();
+  startThemePanelPhoto();
+  void recolorPhotoThemesOnce().then((changed) => changed && refreshTheme());
   startBrowserChromeThemeSync(router);
   startDefaultThemeAdoption();
   startModelPreferencesMigration();

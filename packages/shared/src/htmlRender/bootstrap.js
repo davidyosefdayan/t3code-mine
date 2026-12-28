@@ -121,6 +121,12 @@ function reportSize() {
 const sheet = document.getElementById("t3-theme");
 if (sheet) {
   const containScroll = new RegExp(`[#&]${CONTAIN_SCROLL_FRAGMENT_KEY}(?:&|$)`).test(location.hash);
+  // Personal build: a page inline in the chat shows the chat behind it, so photo themes show through.
+  if (containScroll && window.parent !== window)
+    (sheet.nextElementSibling ?? sheet).insertAdjacentHTML(
+      "afterend",
+      "<style>html{background:transparent}</style>",
+    );
   const inertLinks = new RegExp(`[#&]${INERT_LINKS_FRAGMENT_KEY}(?:&|$)`).test(location.hash);
   installTheme(sheet);
   listenForLinks(inertLinks);

@@ -180,7 +180,7 @@ it("saves an untouched first age when focus leaves the row, not when the window 
 it("discards an unsaved edit to a saved retention age on Escape without closing Settings", async () => {
   setup();
   withSavedAge(30);
-  await using _screen = await render(
+  await using screen = await render(
     <RegistryProvider>
       <AppRouteModal label="Settings">
         <StorageCleanupSections />
@@ -188,14 +188,14 @@ it("discards an unsaved edit to a saved retention age on Escape without closing 
     </RegistryProvider>,
     { router: "/settings/storage" },
   );
-  const settings = page.getByRole("dialog", { name: "Settings" });
+  const settings = page.getByRole("main", { name: "Settings" });
   const input = page.getByLabelText(`${rule} in days`);
-  await expect.element(settings).toHaveFocus();
+  await expect.element(settings).toBeVisible();
 
   for (const edit of ["1", "", "+"]) {
     await userEvent.fill(input, edit);
     await userEvent.keyboard("{Escape}");
-    await expect.element(settings).toHaveAttribute("data-open");
+    await expect.element(settings).toBeVisible();
     await expect.element(input).toHaveValue("30");
     await expect.element(input).toHaveFocus();
     expect(state.update).not.toHaveBeenCalled();
@@ -204,7 +204,7 @@ it("discards an unsaved edit to a saved retention age on Escape without closing 
   await userEvent.keyboard("5");
   await expect.element(input).toHaveValue("5");
   await userEvent.keyboard("{Escape}");
-  await expect.element(settings).toHaveAttribute("data-open");
+  await expect.element(settings).toBeVisible();
   await expect.element(input).toHaveValue("30");
   await expect.element(input).toHaveFocus();
   expect(state.update).not.toHaveBeenCalled();
@@ -223,7 +223,7 @@ it("discards an unsaved edit to a saved retention age on Escape without closing 
   await paste("1");
   await expect.element(input).toHaveValue("1");
   await userEvent.keyboard("{Escape}");
-  await expect.element(settings).toHaveAttribute("data-open");
+  await expect.element(settings).toBeVisible();
   await expect.element(input).toHaveValue("30");
   await expect.element(input).toHaveFocus();
   expect(state.update).not.toHaveBeenCalled();
@@ -231,7 +231,10 @@ it("discards an unsaved edit to a saved retention age on Escape without closing 
   await paste("+");
   await expect.element(input).toHaveValue("30");
   await userEvent.keyboard("{Escape}");
-  await expect.element(settings).not.toBeInTheDocument();
+  // Personal build: Settings is a page, so closing it leaves its route.
+  await vi.waitFor(() =>
+    expect(screen.router!.state.location.pathname).not.toBe("/settings/storage"),
+  );
   expect(state.update).not.toHaveBeenCalled();
 });
 
@@ -246,7 +249,7 @@ it("keeps Settings and the typed age open on an IME Escape", async () => {
     </RegistryProvider>,
     { router: "/settings/storage" },
   );
-  const settings = page.getByRole("dialog", { name: "Settings" });
+  const settings = page.getByRole("main", { name: "Settings" });
   const input = page.getByLabelText(`${rule} in days`);
   await userEvent.fill(input, "5");
 
@@ -264,7 +267,7 @@ it("keeps Settings and the typed age open on an IME Escape", async () => {
         }),
       ),
     );
-    await expect.element(settings).toHaveAttribute("data-open");
+    await expect.element(settings).toBeVisible();
     await expect.element(input).toHaveValue("5");
   }
   expect(state.update).not.toHaveBeenCalled();

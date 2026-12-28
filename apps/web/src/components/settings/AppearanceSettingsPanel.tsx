@@ -1,5 +1,4 @@
-import type { CSSProperties } from "react";
-import { useState } from "react";
+import { useState, useSyncExternalStore, type CSSProperties } from "react";
 import { msg, useGT, useMessages, type Msg } from "gt-react";
 import {
   DEFAULT_ENVIRONMENT_IDENTIFICATION_MODE,
@@ -9,10 +8,14 @@ import {
   type EffortDisplay,
   type EnvironmentIdentificationMode,
   MAX_APPEARANCE_CONTRAST,
-  MAX_GLASS_OPACITY,
+  MAX_FRAME_TINT,
+  MAX_PANEL_BLUR,
+  MAX_PANEL_OPACITY,
+  MIN_FRAME_TINT,
+  MIN_PANEL_BLUR,
+  MIN_PANEL_OPACITY,
   MAX_PANEL_ANIMATION_DURATION_MS,
   MIN_APPEARANCE_CONTRAST,
-  MIN_GLASS_OPACITY,
   MIN_PANEL_ANIMATION_DURATION_MS,
 } from "@t3tools/contracts/settings";
 import {
@@ -20,12 +23,12 @@ import {
   type SidebarStageBackdropVariant,
   useEnvironmentStageLabel,
 } from "../SidebarStageBackdrop";
-import { useCustomThemes } from "../../hooks/useCustomThemes";
 import { useEnvironmentIdentificationMode } from "../../hooks/useSettings";
-import { useTheme } from "../../hooks/useTheme";
 import { useScopedSettings, useUpdateScopedSettings } from "./useScopedSettings";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
+import { useCustomThemes } from "../../hooks/useCustomThemes";
+import { useTheme } from "../../hooks/useTheme";
 import { ThemeLibrary } from "./ThemeSettings";
 import {
   SettingResetButton,
@@ -93,6 +96,17 @@ const EFFORT_DISPLAY_LABELS: Record<EffortDisplay, string | Msg> = {
   bars: msg({ context: "show effort as bars" })`Bars`,
 };
 
+// Personal build: the theme marks the root while a photo theme is active.
+function isPhotoTheme(): boolean {
+  return "themeBackdrop" in document.documentElement.dataset;
+}
+
+function subscribePhotoTheme(onChange: () => void): () => void {
+  const observer = new MutationObserver(onChange);
+  observer.observe(document.documentElement, { attributeFilter: ["data-theme-backdrop"] });
+  return () => observer.disconnect();
+}
+
 export function AppearanceSettingsPanel() {
   const searchableSetting = useSearchableSetting();
   const {
@@ -111,6 +125,9 @@ export function AppearanceSettingsPanel() {
   const [isImportThemeOpen, setIsImportThemeOpen] = useState(false);
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
+  const photoTheme = useSyncExternalStore(subscribePhotoTheme, isPhotoTheme, () => false);
+  // Unset, each appearance keeps its own tint (index.css), so the slider shows that one.
+  const frameTint = settings.frameTint ?? (resolvedTheme === "dark" ? 50 : 35);
   const environmentStageLabel = useEnvironmentStageLabel();
   const environmentStageVariant = resolveSidebarStageBackdropVariant(environmentStageLabel);
   const environmentIdentificationOptionList =
@@ -134,12 +151,6 @@ export function AppearanceSettingsPanel() {
     : environmentStageVariant
       ? gt`Choose how Dev and Nightly environments are identified.`
       : gt`Show Dev or Nightly artwork in the sidebar header.`;
-  const glassOpacityRatio =
-    (settings.glassOpacity - MIN_GLASS_OPACITY) / (MAX_GLASS_OPACITY - MIN_GLASS_OPACITY);
-  const glassOpacitySliderStyle = {
-    "--settings-slider-progress": `${glassOpacityRatio * 100}%`,
-    "--settings-slider-fill-offset": `${0.5 - glassOpacityRatio}rem`,
-  } as CSSProperties;
   const appearanceContrastRatio =
     (settings.appearanceContrast - MIN_APPEARANCE_CONTRAST) /
     (MAX_APPEARANCE_CONTRAST - MIN_APPEARANCE_CONTRAST);
@@ -224,52 +235,160 @@ export function AppearanceSettingsPanel() {
           }
         />
 
-        <SettingsRow
-          {...searchableSetting("setting-glass-opacity")}
-          description={gt`Higher values make menus, dialogs, and the composer more solid.`}
-          resetAction={
-            settings.glassOpacity !== DEFAULT_UNIFIED_SETTINGS.glassOpacity ? (
-              <SettingResetButton
-                ariaLabel={gt`Reset glass opacity to default`}
-                onClick={() =>
-                  updateSettings({ glassOpacity: DEFAULT_UNIFIED_SETTINGS.glassOpacity })
-                }
-              />
-            ) : null
-          }
-          control={
-            <div className="flex w-full items-center gap-3 sm:w-52">
-              <output
-                className="min-w-12 rounded-md bg-muted px-2 py-1 text-center font-mono text-xs font-medium tabular-nums text-foreground"
-                htmlFor="glass-opacity"
-              >
-                {settings.glassOpacity}%
-              </output>
-              <input
-                aria-label={gt`Glass opacity`}
-                className="settings-slider min-w-0 flex-1"
-                id="glass-opacity"
-                max={MAX_GLASS_OPACITY}
-                min={MIN_GLASS_OPACITY}
-                onChange={(event) => {
-                  const glassOpacity = Number(event.currentTarget.value);
-                  if (
-                    Number.isInteger(glassOpacity) &&
-                    glassOpacity >= MIN_GLASS_OPACITY &&
-                    glassOpacity <= MAX_GLASS_OPACITY
-                  ) {
-                    updateSettings({ glassOpacity });
-                  }
-                }}
-                step={5}
-                style={glassOpacitySliderStyle}
-                type="range"
-                value={settings.glassOpacity}
-              />
-            </div>
-          }
-        />
-
+        {/* Personal build: photo themes only. Tint colors the whole photo; blur and opacity
+            set how it shows through the chat and list. */}
+        {photoTheme ? (
+          <>
+            <SettingsRow
+              {...searchableSetting("setting-frame-tint")}
+              description={gt`How much of the theme's color covers the photo. Higher is easier to read.`}
+              resetAction={
+                settings.frameTint !== null ? (
+                  <SettingResetButton
+                    ariaLabel={gt`Reset photo tint to default`}
+                    onClick={() => updateSettings({ frameTint: null })}
+                  />
+                ) : null
+              }
+              control={
+                <div className="flex w-full items-center gap-3 sm:w-52">
+                  <output
+                    className="min-w-12 rounded-md bg-muted px-2 py-1 text-center font-mono text-xs font-medium tabular-nums text-foreground"
+                    htmlFor="frame-tint"
+                  >
+                    {frameTint}%
+                  </output>
+                  <input
+                    aria-label={gt`Photo tint`}
+                    className="settings-slider min-w-0 flex-1"
+                    id="frame-tint"
+                    max={MAX_FRAME_TINT}
+                    min={MIN_FRAME_TINT}
+                    onChange={(event) => {
+                      const next = Number(event.currentTarget.value);
+                      if (
+                        Number.isInteger(next) &&
+                        next >= MIN_FRAME_TINT &&
+                        next <= MAX_FRAME_TINT
+                      ) {
+                        updateSettings({ frameTint: next });
+                      }
+                    }}
+                    step={5}
+                    style={
+                      {
+                        "--settings-slider-progress": `${frameTint}%`,
+                        "--settings-slider-fill-offset": `${0.5 - frameTint / MAX_FRAME_TINT}rem`,
+                      } as CSSProperties
+                    }
+                    type="range"
+                    value={frameTint}
+                  />
+                </div>
+              }
+            />
+            <SettingsRow
+              {...searchableSetting("setting-panel-opacity")}
+              description={gt`Lower this to see the photo through the chat. The thread list always shows a little more.`}
+              resetAction={
+                settings.panelOpacity !== DEFAULT_UNIFIED_SETTINGS.panelOpacity ? (
+                  <SettingResetButton
+                    ariaLabel={gt`Reset panel opacity to default`}
+                    onClick={() =>
+                      updateSettings({ panelOpacity: DEFAULT_UNIFIED_SETTINGS.panelOpacity })
+                    }
+                  />
+                ) : null
+              }
+              control={
+                <div className="flex w-full items-center gap-3 sm:w-52">
+                  <output
+                    className="min-w-12 rounded-md bg-muted px-2 py-1 text-center font-mono text-xs font-medium tabular-nums text-foreground"
+                    htmlFor="panel-opacity"
+                  >
+                    {settings.panelOpacity}%
+                  </output>
+                  <input
+                    aria-label={gt`Panel opacity`}
+                    className="settings-slider min-w-0 flex-1"
+                    id="panel-opacity"
+                    max={MAX_PANEL_OPACITY}
+                    min={MIN_PANEL_OPACITY}
+                    onChange={(event) => {
+                      const panelOpacity = Number(event.currentTarget.value);
+                      if (
+                        Number.isInteger(panelOpacity) &&
+                        panelOpacity >= MIN_PANEL_OPACITY &&
+                        panelOpacity <= MAX_PANEL_OPACITY
+                      ) {
+                        updateSettings({ panelOpacity });
+                      }
+                    }}
+                    step={5}
+                    style={
+                      {
+                        "--settings-slider-progress": `${((settings.panelOpacity - MIN_PANEL_OPACITY) / (MAX_PANEL_OPACITY - MIN_PANEL_OPACITY)) * 100}%`,
+                        "--settings-slider-fill-offset": `${0.5 - (settings.panelOpacity - MIN_PANEL_OPACITY) / (MAX_PANEL_OPACITY - MIN_PANEL_OPACITY)}rem`,
+                      } as CSSProperties
+                    }
+                    type="range"
+                    value={settings.panelOpacity}
+                  />
+                </div>
+              }
+            />
+            <SettingsRow
+              {...searchableSetting("setting-panel-blur")}
+              description={gt`How soft the photo is behind the chat and thread list.`}
+              resetAction={
+                settings.panelBlur !== DEFAULT_UNIFIED_SETTINGS.panelBlur ? (
+                  <SettingResetButton
+                    ariaLabel={gt`Reset panel blur to default`}
+                    onClick={() =>
+                      updateSettings({ panelBlur: DEFAULT_UNIFIED_SETTINGS.panelBlur })
+                    }
+                  />
+                ) : null
+              }
+              control={
+                <div className="flex w-full items-center gap-3 sm:w-52">
+                  <output
+                    className="min-w-12 rounded-md bg-muted px-2 py-1 text-center font-mono text-xs font-medium tabular-nums text-foreground"
+                    htmlFor="panel-blur"
+                  >
+                    {settings.panelBlur}px
+                  </output>
+                  <input
+                    aria-label={gt`Panel blur`}
+                    className="settings-slider min-w-0 flex-1"
+                    id="panel-blur"
+                    max={MAX_PANEL_BLUR}
+                    min={MIN_PANEL_BLUR}
+                    onChange={(event) => {
+                      const panelBlur = Number(event.currentTarget.value);
+                      if (
+                        Number.isInteger(panelBlur) &&
+                        panelBlur >= MIN_PANEL_BLUR &&
+                        panelBlur <= MAX_PANEL_BLUR
+                      ) {
+                        updateSettings({ panelBlur });
+                      }
+                    }}
+                    step={2}
+                    style={
+                      {
+                        "--settings-slider-progress": `${(settings.panelBlur / MAX_PANEL_BLUR) * 100}%`,
+                        "--settings-slider-fill-offset": `${0.5 - settings.panelBlur / MAX_PANEL_BLUR}rem`,
+                      } as CSSProperties
+                    }
+                    type="range"
+                    value={settings.panelBlur}
+                  />
+                </div>
+              }
+            />
+          </>
+        ) : null}
         <SettingsRow
           {...searchableSetting("shared-panel-width")}
           description={gt`Use one right panel width in every thread. When off, each thread keeps its own width.`}

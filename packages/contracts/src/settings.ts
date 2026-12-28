@@ -1,4 +1,5 @@
 import { ReadAloudPreference } from "./readAloud.ts";
+import { ScreenTimeRules, ScreenTimeSettingsWaitSeconds } from "./screenTime.ts";
 import { EasDeviceHostConfigs, SimlockDeviceHostConfigs, SshDeviceHostConfigs } from "./device.ts";
 import {
   AuthOrchestrationOperateScope,
@@ -174,7 +175,32 @@ export const AppearanceContrast = Schema.Int.check(
   Schema.isBetween({ minimum: MIN_APPEARANCE_CONTRAST, maximum: MAX_APPEARANCE_CONTRAST }),
 );
 export type AppearanceContrast = typeof AppearanceContrast.Type;
-const DEFAULT_APPEARANCE_CONTRAST: AppearanceContrast = 100;
+// Personal build: a stronger default contrast.
+const DEFAULT_APPEARANCE_CONTRAST: AppearanceContrast = 150;
+// Personal build: a command palette row pinned to the top bar.
+export const PinnedQuickAction = Schema.Struct({ value: Schema.String, title: Schema.String });
+export type PinnedQuickAction = typeof PinnedQuickAction.Type;
+
+// Personal build: how solid the thread list and chat are over a photo theme.
+export const MIN_PANEL_OPACITY = 40;
+export const MAX_PANEL_OPACITY = 100;
+export const PanelOpacity = Schema.Int.check(
+  Schema.isBetween({ minimum: MIN_PANEL_OPACITY, maximum: MAX_PANEL_OPACITY }),
+);
+export type PanelOpacity = typeof PanelOpacity.Type;
+export const MIN_PANEL_BLUR = 0;
+export const MAX_PANEL_BLUR = 40;
+export const PanelBlur = Schema.Int.check(
+  Schema.isBetween({ minimum: MIN_PANEL_BLUR, maximum: MAX_PANEL_BLUR }),
+);
+export type PanelBlur = typeof PanelBlur.Type;
+// Personal build: how much of the theme's color covers the photo behind the top bar and rail.
+export const MIN_FRAME_TINT = 0;
+export const MAX_FRAME_TINT = 100;
+export const FrameTint = Schema.Int.check(
+  Schema.isBetween({ minimum: MIN_FRAME_TINT, maximum: MAX_FRAME_TINT }),
+);
+export type FrameTint = typeof FrameTint.Type;
 export const MIN_PANEL_ANIMATION_DURATION_MS = 0;
 export const MAX_PANEL_ANIMATION_DURATION_MS = 400;
 export const PanelAnimationDurationMs = Schema.Int.check(
@@ -434,7 +460,8 @@ export type VoiceTranscriptionDestination = typeof VoiceTranscriptionDestination
 export const TelemetryTier = Schema.Literals(["off", "minimal", "full"]);
 export type TelemetryTier = typeof TelemetryTier.Type;
 export const isTelemetryTier = Schema.is(TelemetryTier);
-export const DEFAULT_TELEMETRY_TIER: TelemetryTier = "minimal";
+// Personal build: nothing reaches upstream unless the user turns it on.
+export const DEFAULT_TELEMETRY_TIER: TelemetryTier = "off";
 
 const TELEMETRY_TIER_RANK = { off: 0, minimal: 1, full: 2 } as const satisfies Record<
   TelemetryTier,
@@ -483,6 +510,24 @@ export const ClientSettingsSchema = Schema.Struct({
   effortDisplay: EffortDisplay.pipe(Schema.withDecodingDefault(Effect.succeed("label" as const))),
   loadBalancingEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   loadBalancingWeights: LoadBalancingWeights.pipe(Schema.withDecodingDefault(Effect.succeed({}))),
+  panelOpacity: PanelOpacity.pipe(Schema.withDecodingDefault(Effect.succeed(75))),
+  panelBlur: PanelBlur.pipe(Schema.withDecodingDefault(Effect.succeed(4))),
+  // Null keeps each appearance's own tint (index.css).
+  frameTint: Schema.NullOr(FrameTint).pipe(Schema.withDecodingDefault(Effect.succeed(null))),
+  // Personal build: screen time limits (Settings → Screen time).
+  screenTimeRules: ScreenTimeRules.pipe(Schema.withDecodingDefault(Effect.succeed([]))),
+  screenTimeSettingsWaitSeconds: ScreenTimeSettingsWaitSeconds.pipe(
+    Schema.withDecodingDefault(Effect.succeed(300)),
+  ),
+  // Personal build: command palette rows pinned to the top bar, by row value and title.
+  pinnedQuickActions: Schema.Array(PinnedQuickAction).pipe(
+    Schema.withDecodingDefault(
+      Effect.succeed([
+        { value: "action:usage", title: "Open usage" },
+        { value: "action:shuffle-theme", title: "Shuffle theme" },
+      ]),
+    ),
+  ),
   appearanceContrast: AppearanceContrast.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_APPEARANCE_CONTRAST)),
   ),
@@ -2261,6 +2306,20 @@ export const resolveIdleCompaction = (
     Option.getOrElse(() => "default" as const),
   );
   return override === "default" ? globalIdleCompaction(settings) : override;
+};
+
+/** Personal build: the instance's "Auto-compact after" in tokens, or null for Claude's default. */
+export const resolveClaudeAutoCompactWindow = (
+  settings: Pick<ServerSettings, "providerInstances">,
+  instanceId: ProviderInstanceId,
+): number | null => {
+  const instance = Object.hasOwn(settings.providerInstances, instanceId)
+    ? settings.providerInstances[instanceId]
+    : undefined;
+  return decodeClaudeSettings(instance?.config ?? {}).pipe(
+    Option.map((config) => Number(config.autoCompactWindow) || null),
+    Option.getOrElse(() => null),
+  );
 };
 
 export const ServerSettingsOperation = Schema.Literals([

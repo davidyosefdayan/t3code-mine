@@ -61,7 +61,7 @@ function BackButton({ onBack, focusable }: { onBack: () => void; focusable: bool
   );
 }
 
-function NumberLink({
+export function NumberLink({
   detail,
   threadRef,
   toneClassName,
