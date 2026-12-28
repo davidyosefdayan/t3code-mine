@@ -1,6 +1,6 @@
 {
   "name": "@t3tools/contracts",
-  "version": "0.1.17",
+  "version": "0.1.18",
   "private": true,
   "files": [
     "dist"
@@ -72,11 +72,13 @@
     "./review": "./src/review.ts",
     "./rpc": "./src/rpc.ts",
     "./scheduledTask": "./src/scheduledTask.ts",
+    "./screenTime": "./src/screenTime.ts",
     "./secretReference": "./src/secretReference.ts",
     "./secretRequest": "./src/secretRequest.ts",
     "./server": "./src/server.ts",
     "./settings": "./src/settings.ts",
     "./settingsSecretValue": "./src/settingsSecretValue.ts",
+    "./skills": "./src/skills.ts",
     "./sourceControl": "./src/sourceControl.ts",
     "./speech": "./src/speech.ts",
     "./t3ProjectFile": "./src/t3ProjectFile.ts",
@@ -85,6 +87,7 @@
     "./threadPullRequest": "./src/threadPullRequest.ts",
     "./threadSearch": "./src/threadSearch.ts",
     "./threadTitle": "./src/threadTitle.ts",
+    "./threadWaitingOnYou": "./src/threadWaitingOnYou.ts",
     "./usage": "./src/usage.ts",
     "./usageLimitSourceId": "./src/usageLimitSourceId.ts",
     "./vcs": "./src/vcs.ts",

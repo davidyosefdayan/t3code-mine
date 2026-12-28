@@ -421,6 +421,10 @@ describe("IdleCompactionService", () => {
     { mode: "beforeCacheExpires", projectDisabled: true, reads: 0 },
     { mode: "beforeCacheExpires", driver: "codex", instance: "codex", reads: 0 },
     { mode: "beforeCacheExpires", unconfigured: true, reads: 1 },
+    // Personal build: the chat's switch, and a compaction its agent asked for.
+    { mode: "beforeCacheExpires", disabled: true, reads: 0 },
+    { mode: "onReturn", requested: true, reads: 1 },
+    { mode: "off", requested: true, reads: 0 },
   ] as const)(
     "loads history only for eligible idle compaction: $mode/$override/$projectDisabled/$instance/$unconfigured",
     (scenario) => {
@@ -440,6 +444,8 @@ describe("IdleCompactionService", () => {
           ...base,
           thread: {
             ...base.thread,
+            ...("disabled" in test ? { autoCompactDisabledAt: at() } : {}),
+            ...("requested" in test ? { compactAfterRunId: runId } : {}),
             providerInstanceId: selectedInstance,
             modelSelection: { ...base.thread.modelSelection, instanceId: selectedInstance },
           },
@@ -500,7 +506,16 @@ describe("IdleCompactionService", () => {
         });
         yield* Effect.gen(function* () {
           const sink = yield* EventSink.EventSinkV2;
-          yield* sink.write({ events: seedEventsFromRecords(data, "eligible") });
+          // Personal build: still running at start, so the restart re-arm leaves it to the live event.
+          yield* sink.write({
+            events: seedEventsFromRecords(
+              {
+                ...data,
+                runs: data.runs.map((run) => ({ ...run, status: "running", completedAt: null })),
+              },
+              "eligible",
+            ),
+          });
           const service = yield* IdleCompactionService.make;
           yield* service.start();
           yield* Effect.yieldNow;
@@ -522,6 +537,31 @@ describe("IdleCompactionService", () => {
         expect(dispatches).toBe(test.reads);
       });
     },
+  );
+
+  it.effect("re-arms a waiting compaction after a restart", () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(NOW_MS);
+      const data = records({ cacheExpiresInMs: 10 * MINUTE_MS });
+      const dispatched: Array<string> = [];
+      const runtimeLayer = makeIdleCompactionRuntime({
+        settings: { idleCompaction: "beforeCacheExpires" },
+        onDispatch: (commandId) => {
+          dispatched.push(commandId);
+        },
+      });
+      yield* Effect.gen(function* () {
+        const sink = yield* EventSink.EventSinkV2;
+        // Completed before this start, as after a restart: no live completion arrives.
+        yield* sink.write({ events: seedEventsFromRecords(data, "restart") });
+        const service = yield* IdleCompactionService.make;
+        yield* service.start();
+        yield* TestClock.adjust(7 * MINUTE_MS);
+        expect(dispatched).toEqual([]);
+        yield* TestClock.adjust(1 * MINUTE_MS);
+      }).pipe(Effect.provide(runtimeLayer));
+      expect(dispatched).toEqual(["server:idle-compact:idle-thread:run-1"]);
+    }),
   );
 
   it.effect("keeps the latest run's compaction when an earlier run reports completed again", () =>

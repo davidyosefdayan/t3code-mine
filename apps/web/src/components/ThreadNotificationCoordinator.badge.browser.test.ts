@@ -290,17 +290,18 @@ it("notifies for a request added while a cursor-only snapshot keeps the thread l
   });
   registry.set(noRequestsAtom, new Map([["thread", "approval"]]));
   await vi.waitFor(() => expect(TestNotification.sent).toHaveLength(1));
-  expect(TestNotification.sent[0]?.title).toBe("Approval needed");
+  expect(TestNotification.sent[0]?.options.body).toBe("Approval needed");
 });
 
+// Personal build: notifications lead with the chat's title; the kind is the body.
 it.each(["hasPendingApprovals"] as const)(
-  "badges %s and clears when notifications are disabled",
+  "alerts on %s and closes the alert when notifications are disabled",
   async (flag) => {
     await using app = setup();
     app.start();
     state.shells.set("one", shell({ [flag]: true }));
     await vi.waitFor(() => expect(TestNotification.sent).toHaveLength(1));
-    expect(state.badge).toHaveBeenLastCalledWith(1);
+    // Personal build: the Dock badge counts chats that need you (NeedsYouDockBadge), not alerts.
     const notification = TestNotification.sent[0]!;
     notification.dispatchEvent(new Event("click"));
     expect(state.navigate).toHaveBeenCalledWith({
@@ -309,7 +310,6 @@ it.each(["hasPendingApprovals"] as const)(
     });
     state.mode = "sound";
     app.changeSettings();
-    expect(state.badge).toHaveBeenLastCalledWith(0);
     expect(notification.close).toHaveBeenCalled();
   },
 );
@@ -330,7 +330,7 @@ it.each(["hasPendingApprovals"] as const)(
     state.shells.set("one", waiting("turn-2", "request-2"));
     const title = flag === "hasPendingApprovals" ? "Approval needed" : "Input needed";
     await vi.waitFor(() => expect(TestNotification.sent).toHaveLength(2));
-    expect(TestNotification.sent.map(({ title }) => title)).toEqual([title, title]);
+    expect(TestNotification.sent.map(({ options }) => options.body)).toEqual([title, title]);
   },
 );
 
@@ -363,7 +363,7 @@ it.each([false])(
       }),
     });
     const monitor = [{ taskId: "watch", kind: "monitor" as const }];
-    const titles = () => TestNotification.sent.map(({ title }) => title);
+    const titles = () => TestNotification.sent.map(({ options }) => options.body);
     state.shells.set(
       "one",
       watching("turn", "completed", "2026-09-13T07:00:01.000Z", false, monitor),
@@ -432,14 +432,14 @@ it.each(["hasPendingApprovals", "hasPendingUserInput"] as const)(
     state.shells.set("one", shell(completed, asking, offline, done));
 
     await vi.waitFor(() => expect(TestNotification.sent).toHaveLength(3));
-    expect(TestNotification.sent.map(({ title }) => title)).toEqual([
+    expect(TestNotification.sent.map(({ options }) => options.body)).toEqual([
       "Approval needed",
       "Thread completed",
       flag === "hasPendingApprovals" ? "Approval needed" : "Input needed",
     ]);
     state.shells.set("one", { ...shell(completed, asking, offline, done), status: "cached" });
     state.shells.set("one", shell(completed, asking, offline, done));
-    expect(TestNotification.sent.map(({ title }) => title)).toEqual([
+    expect(TestNotification.sent.map(({ options }) => options.body)).toEqual([
       "Approval needed",
       "Thread completed",
       flag === "hasPendingApprovals" ? "Approval needed" : "Input needed",
@@ -468,12 +468,10 @@ it("closes a completion notification once the thread is read on another client",
   state.shells.set("one", completed(null));
   await vi.waitFor(() => expect(TestNotification.sent).toHaveLength(1));
   const notification = TestNotification.sent[0]!;
-  expect(notification.title).toBe("Thread completed");
-  expect(state.badge).toHaveBeenLastCalledWith(1);
+  expect(notification.options.body).toBe("Thread completed");
 
   state.shells.set("one", completed("2026-09-13T07:06:00.000Z"));
   expect(notification.close).toHaveBeenCalled();
-  expect(state.badge).toHaveBeenLastCalledWith(0);
 });
 
 it("stays quiet for finished turns but still alerts approvals when only notifying on need", async () => {
@@ -489,12 +487,12 @@ it("stays quiet for finished turns but still alerts approvals when only notifyin
   );
   state.shells.set("two", shell({ hasPendingApprovals: true }));
   await vi.waitFor(() => expect(TestNotification.sent).toHaveLength(1));
-  expect(TestNotification.sent[0]?.title).toBe("Approval needed");
+  expect(TestNotification.sent[0]?.options.body).toBe("Approval needed");
   expect(state.sound).toHaveBeenCalledTimes(1);
   expect(state.sound).toHaveBeenCalledWith("input", expect.any(Function));
 });
 
-it("clears the macOS badge on focus without withdrawing the clickable banner", async () => {
+it("focusing the window on macOS does not withdraw the clickable banner", async () => {
   await using app = setup();
   const onNotificationBadgeClear = vi.fn<(_listener: () => void) => () => void>(() => () => {});
   using _bridge = stubGlobal("desktopBridge", {
@@ -508,12 +506,10 @@ it("clears the macOS badge on focus without withdrawing the clickable banner", a
   const first = TestNotification.sent[0]!;
   onNotificationBadgeClear.mock.calls[0]![0]();
   window.dispatchEvent(new Event("focus"));
-  expect(state.badge).toHaveBeenLastCalledWith(0);
   expect(first.close).not.toHaveBeenCalled();
 
   state.shells.set("two", shell({ hasPendingApprovals: true }));
   await vi.waitFor(() => expect(TestNotification.sent).toHaveLength(2));
-  expect(state.badge).toHaveBeenLastCalledWith(1);
   window.dispatchEvent(new Event("focus"));
   expect(first.close).not.toHaveBeenCalled();
   first.dispatchEvent(new Event("click"));
@@ -529,7 +525,6 @@ it("clears the macOS badge on focus without withdrawing the clickable banner", a
   const replacement = TestNotification.sent[2]!;
   expect(replacement.tag).not.toBe(second.tag);
   second.dispatchEvent(new Event("close"));
-  expect(state.badge).toHaveBeenLastCalledWith(1);
   window.dispatchEvent(new Event("focus"));
   app.openThread("two", "thread");
   expect(replacement.close).toHaveBeenCalledOnce();
@@ -547,7 +542,6 @@ it("gives each Windows notification for a thread its own tag and closes the prev
   const [first, second] = TestNotification.sent;
   expect(second!.tag).not.toBe(first!.tag);
   expect(first!.close).toHaveBeenCalled();
-  expect(state.badge).toHaveBeenLastCalledWith(1);
   second!.dispatchEvent(new Event("click"));
   expect(state.navigate).toHaveBeenCalledWith({
     to: "/$environmentId/$threadId",
@@ -560,7 +554,7 @@ it("follows this tab's project filter without replaying suppressed alerts", asyn
   app.start();
   const completed = (turnId: string, completedAt: string) =>
     shell({ latestTurn: { turnId, state: "completed", completedAt } });
-  const titles = () => TestNotification.sent.map(({ title }) => title);
+  const titles = () => TestNotification.sent.map(({ options }) => options.body);
 
   useUiStateStore.setState({ sidebarProjectScopeKeys: ["one:/repo/other"] });
   state.shells.set("one", completed("turn", "2026-09-13T07:00:01.000Z"));
@@ -580,7 +574,6 @@ it("follows this tab's project filter without replaying suppressed alerts", asyn
 
   useUiStateStore.setState({ sidebarProjectScopeKeys: ["one:/repo/other"] });
   expect(TestNotification.sent[0]!.close).toHaveBeenCalled();
-  expect(state.badge).toHaveBeenLastCalledWith(0);
 });
 
 it("notifies like the sidebar when the filtered project has not loaded", async () => {
@@ -594,7 +587,7 @@ it("notifies like the sidebar when the filtered project has not loaded", async (
     }),
   );
   await vi.waitFor(() => expect(TestNotification.sent).toHaveLength(1));
-  expect(TestNotification.sent.map(({ title }) => title)).toEqual(["Thread completed"]);
+  expect(TestNotification.sent.map(({ options }) => options.body)).toEqual(["Thread completed"]);
 });
 
 const sideChat = (latestTurn: (typeof thread)["latestTurn"], hasPendingApprovals = false) => ({
@@ -632,8 +625,8 @@ it("notifies when a side chat finishes", async () => {
     sideChat({ turnId: "turn", state: "completed", completedAt: "2026-09-13T07:00:01.000Z" }),
   );
   await vi.waitFor(() => expect(TestNotification.sent).toHaveLength(1));
-  expect(TestNotification.sent[0]?.title).toBe("Thread completed");
-  expect(TestNotification.sent[0]?.options.body).toBe("Side question");
+  expect(TestNotification.sent[0]?.title).toBe("Side question");
+  expect(TestNotification.sent[0]?.options.body).toBe("Thread completed");
   TestNotification.sent[0]!.dispatchEvent(new Event("click"));
   expect(state.navigate).toHaveBeenCalledWith({
     to: "/$environmentId/$threadId",

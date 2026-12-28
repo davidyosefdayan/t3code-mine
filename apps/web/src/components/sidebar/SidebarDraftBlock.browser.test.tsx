@@ -33,6 +33,8 @@ function DraftBlock(props: {
       onNavigateToDraft={vi.fn()}
       onDraftContextMenu={vi.fn()}
       onFileDropDraft={props.onFileDropDraft ?? vi.fn()}
+      expanded
+      onToggle={vi.fn()}
     />
   );
 }

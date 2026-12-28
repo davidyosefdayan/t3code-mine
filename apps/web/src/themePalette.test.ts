@@ -95,6 +95,35 @@ describe("theme files", () => {
     );
   });
 
+  // Personal build: rail colors, icons and photos, and the fork's reserved theme ids.
+  it("reads rail colors, icons and photos from theme files and reserves the built-in Mine theme ids", () => {
+    const file = { version: THEME_FILE_VERSION, appearance: "dark", name: "Night" };
+    const theme = parseThemeFile({ ...file, colors: { rail: "#101c5c", railControl: "#2a3570" } });
+    expect(theme.colors.rail).toBeDefined();
+    expect(theme.colors.railControl).toBeDefined();
+    expect(JSON.parse(serializeThemeFile(theme)).colors.rail).toBeDefined();
+    const icon = "data:image/png;base64,iVBORw0KGgo=";
+    expect(parseThemeFile({ ...file, icon, colors: { canvas: "#101820" } }).icon).toBe(icon);
+    expect(
+      parseThemeFile({ ...file, icon: "https://example.com/x.png", colors: { canvas: "#101820" } })
+        .icon,
+    ).toBeUndefined();
+    const backdrop = "data:image/jpeg;base64,/9j/4AAQSkZJRg==";
+    const photoTheme = parseThemeFile({ ...file, backdrop, colors: { canvas: "#101820" } });
+    expect(photoTheme.backdrop).toBe(backdrop);
+    expect(JSON.parse(serializeThemeFile(photoTheme)).backdrop).toBe(backdrop);
+    expect(
+      parseThemeFile({
+        ...file,
+        backdrop: "https://example.com/x.jpg",
+        colors: { canvas: "#101820" },
+      }).backdrop,
+    ).toBeUndefined();
+    expect(() => parseThemeFile({ ...file, id: "paper", colors: { canvas: "#101820" } })).toThrow(
+      /reserved/,
+    );
+  });
+
   it("derives readable, distinctive vivid palettes from exact seeds", () => {
     const seeds: ReadonlyArray<["light" | "dark", string, string]> = [
       ["light", "#f4f9f2", "#1d8a4e"],
@@ -163,8 +192,8 @@ describe("theme files", () => {
   it("keeps optional light and dark palettes under one theme id", () => {
     const theme = parseThemeFile({
       version: THEME_FILE_VERSION,
-      id: "rosewood",
-      name: "Rosewood",
+      id: "juniper",
+      name: "Juniper",
       appearance: "light",
       colors: { canvas: "#f8fbff", text: "#10243d" },
       variants: {
@@ -305,8 +334,8 @@ describe("theme files", () => {
     const createdTheme = installCustomTheme(
       parseThemeFile({
         version: THEME_FILE_VERSION,
-        id: "rosewood",
-        name: "Rosewood",
+        id: "juniper",
+        name: "Juniper",
         appearance: "light",
         colors: { canvas: "#f8fbff", accent: "#5b6cff" },
         sidebarArtwork: true,
@@ -314,30 +343,30 @@ describe("theme files", () => {
     );
     const updatedTheme = updateCustomTheme({
       ...createdTheme,
-      label: "Rosewood Night",
+      label: "Juniper Night",
       colors: { ...createdTheme.colors, accent: "hsl(263 70% 58%)" },
     });
 
     expect(updatedTheme).toMatchObject({
-      id: "rosewood",
-      label: "Rosewood Night",
+      id: "juniper",
+      label: "Juniper Night",
       colors: { accent: canonical("hsl(263 70% 58%)") },
     });
     expect(updatedTheme).not.toHaveProperty("sidebarArtwork");
     const storedThemes = JSON.parse(stored.get(CUSTOM_THEMES_STORAGE_KEY) ?? "[]");
     expect(storedThemes[0]).toEqual(untouchedTheme);
     expect(storedThemes[1]).toMatchObject({
-      id: "rosewood",
-      label: "Rosewood Night",
+      id: "juniper",
+      label: "Juniper Night",
       colors: { accent: canonical("hsl(263 70% 58%)") },
     });
     expect(storedThemes[1]).not.toHaveProperty("sidebarArtwork");
     invalidateCustomThemes();
-    expect(getCustomThemes().find((theme) => theme.id === "rosewood")).toMatchObject({
-      id: "rosewood",
+    expect(getCustomThemes().find((theme) => theme.id === "juniper")).toMatchObject({
+      id: "juniper",
       colors: { accent: canonical("hsl(263 70% 58%)") },
     });
-    removeCustomTheme("rosewood");
+    removeCustomTheme("juniper");
     expect(JSON.parse(stored.get(CUSTOM_THEMES_STORAGE_KEY) ?? "[]")).toEqual([untouchedTheme]);
 
     vi.unstubAllGlobals();
@@ -361,8 +390,8 @@ describe("theme files", () => {
       installCustomTheme(
         parseThemeFile({
           version: THEME_FILE_VERSION,
-          id: "rosewood",
-          name: "Rosewood",
+          id: "juniper",
+          name: "Juniper",
           appearance: "light",
           colors: { accent: "#5b6cff" },
         }),
