@@ -33,6 +33,8 @@ import {
 } from "../../orchestration-v2/Adapters/ClaudeAdapterSupport.ts";
 import { ProviderDriverError } from "../Errors.ts";
 import { claudeUsageReader } from "./claudeUsage.ts";
+// Personal build: skills managed from the Skills page.
+import { makeClaudeSkillLibrary } from "./ClaudeSkillLibrary.ts";
 import { makeClaudeScopedLimitNames, recordClaudeUsageResponse } from "../claudeUsageLimits.ts";
 import * as ClaudeResetCredits from "../claudeResetCredits.ts";
 import * as ResetCreditCoordinator from "../resetCreditCoordinator.ts";
@@ -585,6 +587,15 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
       investigatesCheckout: true,
       consumeResetCredit,
       auth,
+      // Personal build: skills managed from the Skills page.
+      skillLibrary: makeClaudeSkillLibrary({
+        configDir,
+        driver: DRIVER_KIND,
+        instanceId,
+        fileSystem,
+        path,
+        refresh: snapshot.refresh,
+      }),
     } satisfies ProviderInstance;
   }),
 };
